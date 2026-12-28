@@ -1,6 +1,7 @@
 # 工作流与 Skills 系统开发 Plan v1.1（聚焦基础设施本身）
 
-> v1.0.0 已交付（见 `docs/CHANGELOG.md`）。本版为 **v1.1 增量**：新增审美与审计两个 Skill、多 Agent 入口防分叉、对应任务与验收标准。增量条目以【v1.1】标注。
+> v1.0.0 已交付（见 `docs/CHANGELOG.md`）。本版为 **v1.1 增量**：新增审美与审计两个 Skill、多 Agent 入口防分叉、一键 `init`，对应任务与验收标准以【v1.1】标注。
+> **v2.0 多平台扩展（M6–M9）仅规划、未实施**：在 web 之上增加 desktop（macOS / Windows / Linux）与 mobile（Android / iOS）UI 流程支持，以【v2.0】标注。设计原则不变：同一套 brief → design-direction → 变体 → 审计 → 人工门禁 → API 接入，同一套门禁状态机与 Tier 1→2→3 隔离规则，只是增加「平台轴」。
 > 路径约定：Plan 中的 `.skills/` 即仓库单一事实源 `skills/<name>/SKILL.md`；`.claude/skills`、`.agents/skills`、`.cursor/rules`、`AGENTS.md` 均为薄引用（见 §2 M4）。
 
 本计划只规划**工作流引擎、Skills 规范、门禁协议与自动化校验**的开发与迭代（不包含业务功能页面开发），目标是交付一套可复用、可测试、可支持多人并发的 Agent UI 工作流包。
@@ -17,6 +18,10 @@
 - **组件隔离底座**：`packages/ui` 的 Tonic UI v3 挂载、AntD 隔离适配器、Tonic 风格自建模板与静态扫描规则（Tier 1 → 2 → 3 规则不变；design-director 只能引用 Tier 1 或 `tiers.json` 已登记层级）。
 - **CI/Git 护栏**：`.github/workflows/ui-gatekeeper.yml`、目录越界检测、防裸导入脚本、Worktree 协作规范。
   - 【v1.1】多 Agent 入口与源文件一致性/防分叉检查（`sync-agents.mjs --check` 扩展：仓库内不得存在 `skills/` 之外的 `SKILL.md` 副本、入口必须解析到同一字节）。
+- 【v2.0】**平台轴**：brief 声明 `platforms`（`web` · `macos` · `windows` · `linux` · `android` · `ios` 的子集）；变体、四态截图、审计、审批、视图锁全部带平台维度；`ui_approved` 只在 **brief 声明的全部平台** 都被人工审批后才为 `true`。
+- 【v2.0】**平台隔离底座**：每个技术栈一个包（web `packages/ui` 不变；新增 `packages/ui-desktop` / `packages/ui-mobile` 或按原生平台拆包），各自遵循 Tier 1（设计系统原生实现）/ Tier 2（第三方库经适配器隔离）/ Tier 3（Tonic 风格自建）；`tiers.json` 与导入扫描按平台配置。
+- 【v2.0】**平台中立令牌**：`design/tokens.css` 升级为 `design/tokens.json` 单一来源，生成 CSS / SwiftUI Asset Catalog / Compose Theme / WinUI Resource 等产物，CI 校验生成物与源一致。
+- 【v2.0】**平台工具链**：`scripts/capture-previews.mjs`（按平台采集四态截图）、`view-lock.<platform>.json`（替代 web 专属的 `dom-lock.json`）、按平台的审计参考与度量方法。
 
 ---
 
@@ -60,6 +65,41 @@
 - [x] 冻结 `v1.0` Skill 模板与 CI 动作，建立变更版本号与向后兼容规则。
 - 【v1.1】补充多 Agent 入口接入说明（Claude Code / Codex / Pi / Cursor 如何复用同一套 `skills/`：软链接优先、`--copy` 兜底、CI 防分叉）；`docs/CHANGELOG.md` 记录 1.1.0。
 
+### 【v2.0 仅规划】M6：平台抽象与协议 v2.0（Day 13–14）
+- [ ] **平台栈决策门（人工）**：在 M6 启动时以选择题形式由人工确认，结论写入 `ui-flow.config.json#platforms.<p>.stack`（目标仓库拥有、CODEOWNERS 保护）并记录到首个受影响 brief 的 Decisions（`Source=user`）：
+  - D1 桌面栈：A. Electron（复用 web Tier 1 组件与 `@ui-flow/ui`，推荐 default）　B. Tauri（前端同构、体积更小）　C. 原生 SwiftUI / WinUI / GTK（三套代码，最大原生体验）
+  - D2 移动栈：A. React Native（复用 TS/DTO/令牌，UI 组件需独立 Tier 1 实现，推荐 default）　B. Flutter　C. 原生 SwiftUI + Jetpack Compose
+  - D3 平台粒度：A. 一个 brief 声明平台集合，全平台审批后才解锁 API（推荐 default）　B. 按平台分阶段解锁（通过拆 feature 实现，如 `orders-macos`，brief 中互相引用）
+  - D4 截图产物：A. 本地 `capture-previews` 生成并提交 PNG（推荐 default，与 web 一致）　B. CI 模拟器生成（夜间任务）
+- [ ] 协议 v2.0（破坏性，升主版本）：brief frontmatter 新增必填 `platforms`；`gate.json` 新增 `platforms[]`（来自 brief），`variants[].platform`、`approvals[].platform` 必填；`api_integration.view_locks{<platform>: path}` 取代 `dom_lock_path`，`dom_verified` → `view_verified`（每平台一项）。
+- [ ] 目录布局 v2.0：`features/<f>/ui/<platform>/V<n>/`（web 也迁入 `ui/web/`，保持对称）；预览 `specs/<f>/previews/<platform>/V<n>-{empty,loading,error,success}.png`；跨平台共享代码放 `features/<f>/ui/_shared/`（不是变体，不要求出截图/审计）；平台专属 API 客户端放 `features/<f>/api/<platform>/`（仍匹配现有 api 路径门禁）。
+- [ ] `scripts/migrate-v2.mjs`：迁移 `ui/V<n>` → `ui/web/V<n>`，重写 `variants.json` / `gate.json` 中的路径与新增字段（history 不改写，仅在末尾追加 `migrate` 记录）。
+- [ ] `design/tokens.json` 单一来源 + 生成器（`scripts/gen-tokens.mjs`）：CSS 变量、SwiftUI `Color` 扩展 / Asset Catalog、Compose `ColorScheme`、WinUI `ResourceDictionary`、RN `Theme`；`tokens.css` 变为生成物。
+- [ ] `ui-flow.config.json#platforms` 配置模型：每个平台的 `stack`、`uiPackage`、`tierDirs{1,2,3}`、`bannedImports`、`importPatterns`（含 Swift/Kotlin 的 `import` 形式）、`previewAdapter`、`viewLockKey`。
+
+### 【v2.0 仅规划】M7：平台隔离底座（Day 15–17）
+- [ ] 按决策栈创建 `packages/ui-<stack>`：Tier 1 目录（Tonic 语义 → 平台主题映射，仅此目录可导入平台设计系统/第三方设计库）、Tier 2 适配器目录、Tier 3 自建模板；导出统一入口 `@ui-flow/ui[-<stack>]`。
+- [ ] `tiers.json` 增加 `platform` 字段；`check-tiers.mjs` 按平台配置扫描 Tier 目录，校验 `path` 与 `platform/tier` 一致；未登记拦截规则不变。
+- [ ] `scan-imports.mjs` 按平台：web 规则不变；新增跨平台导入拦截（如 web 组件进入 RN、RN 组件进入 web、平台代码直接导入被禁第三方 UI 库）；原生语言按 `importPatterns` 扫描。
+- [ ] 桌面壳层 Tier 1 原语（若 Electron/Tauri）：窗口、菜单、托盘、快捷键、系统对话框、多窗口状态的 Tonic 风格封装；四态 Mock 增加窗口态（最小化/最大化/多 DPI）。
+- [ ] 移动端 Tier 1 原语（若 RN）：导航（栈/Tab）、安全区、触控反馈、Dynamic Type/字体缩放、深色模式；四态 Mock 通过 `__UI_FLOW_STATE__` 注入。
+- [ ] CODEOWNERS 扩展到 `packages/ui-*/` 与 `design/tokens.json`；`check-boundaries` R1 把新包与 `tokens.json` 纳入受保护路径。
+
+### 【v2.0 仅规划】M8：Skill 与 CI 多平台化（Day 18–20）
+- [ ] `brief-griller`：frontmatter `platforms`；针对平台的拷问题（导航范式、触控 vs 键盘、横竖屏、窗口最小尺寸、离线）走既有「≤2 轮选择题 + default」规则；非 web 平台若栈未决策 → lint 失败并提示先走 M6 决策门。
+- [ ] `design-director`：基调词按平台分别给出（桌面：键盘优先、高密度表格、多窗口；移动：单手可达、48dp/44pt 触控、底部导航；Web 不变）；Tonic 语义对齐表按平台引用 `references/platforms/<p>.md`；正文不增长。
+- [ ] `brief-to-variants`：每个声明平台 ≥ 1 个变体，四态截图由 `capture-previews.mjs` 的平台适配器生成（web: Playwright；electron: Playwright `_electron`；rn: Detox/Maestro；ios: `xcrun simctl` + XCUITest；android: `adb` + Compose UI Test；macos: XCUITest；windows: WinAppDriver/Fluent 截图；linux: GTK/Dogtail）；`gate.mjs ready` 校验「每平台每变体四态齐全」。
+- [ ] `ui-audit-guidelines`：`checks[]` 新增平台专属分类（`touch-target` · `dynamic-type` · `safe-area` · `dpi-scaling` · `screen-reader` · `keyboard-shortcuts` · `window-states`），按平台启停；度量方法与法规基线放 `references/platforms/<p>.md`（macOS HIG / Windows Fluent+WCAG / GNOME HIG / Material 3 / iOS HIG）。
+- [ ] `ui-gatekeeper`：checklist 按平台分组；`approve` 命令带 `--platform <p>`；呈审时标明「已审批平台 / 待审批平台」。
+- [ ] `api-integrator`：DTO 映射共享，视图锁按平台生成 `view-lock.<platform>.json`（键名：web/electron `testid`、RN `testID`、Compose `testTag`、SwiftUI `accessibilityIdentifier`）；集成后逐平台校验 `view_verified`。
+- [ ] CI：静态检查按平台配置运行；预览 artifact 与 PR 评论按平台分组；模拟器截图作为夜间可选 job（D4=B 时必选）；`sync-agents --check` 不变。
+
+### 【v2.0 仅规划】M9：并发、一致性与发布（Day 21–22）
+- [ ] 并发压测新增：同一 feature 声明 `web + macos + android`，验证仅 web 审批时 `ui_approved` 仍为 `false`、`api/` 被阻断；三平台全部审批后放行；打回任一平台 → 全部回 `draft` 并清理 `api/` 产物（D3=A）。
+- [ ] 跨 Agent 一致性：三份 Agent 产出的 `design-direction.md`（含平台基调词）与 `audit-report.json`（含平台分类）通过同一契约校验器并可 3×3 交叉。
+- [ ] 令牌一致性测试：`tokens.json` 变更后各平台生成物未更新 → CI 失败（类似 `sync-agents --check`）。
+- [ ] 文档：`docs/ui-flow/platforms/<stack>.md` 接入指南（环境、模拟器、截图、签名）；故障排查新增平台章节；`CHANGELOG` 2.0.0 与迁移说明。
+
 ---
 
 ## 3. 验收标准（Skill/工作流级）
@@ -71,6 +111,11 @@
 5. 【v1.1】**审美收敛**：`design-direction.md` 100% 通过契约校验；变体截图与调子文档中无「要求使用」的禁止效果；Tonic 语义对齐表只含 Tier 1 或已登记层级。
 6. 【v1.1】**审计零越界**：`audit-report.json` 不含任何可直接应用的修改内容；`blocker > 0` 时 `gate.mjs approve` 被拒绝，除非人工 `--waive-audit` 并留痕。
 7. 【v1.1】**入口零分叉**：三个 Agent 入口解析到与 `skills/` 完全相同的字节；仓库中不存在 `skills/` 之外的 `SKILL.md` 副本；CI 任一项不一致即失败。
+8. 【v2.0】**平台覆盖**：brief 声明的每个平台都有 ≥ 1 个四态齐全的变体与审计报告，否则 `ready` 拒绝；`approve` 覆盖全部平台后才置 `ui_approved = true`，任一平台打回即全部回 `draft`。
+9. 【v2.0】**隔离一致**：每个平台的 `features/` 只能从该平台的 `@ui-flow/ui[-<stack>]` 导入；Tier 2/3 登记必须带 `platform`；跨平台导入与直接导入被禁第三方 UI 库均被拦截。
+10. 【v2.0】**视图锁**：`api-integrator` 对每个已审批平台生成并校验 `view-lock.<platform>.json`，键名按平台（`testid` / `testID` / `testTag` / `accessibilityIdentifier`）。
+11. 【v2.0】**审计口径**：审计报告 `checks[]` 按平台覆盖专属分类（触摸目标 / 动态字体 / 安全区 / DPI / 屏幕阅读器 / 快捷键 / 窗口态），度量值写入 `evidence`。
+12. 【v2.0】**令牌单一来源**：`design/tokens.json` 是唯一真源，各平台生成物与之一致，否则 CI 失败。
 
 ---
 
@@ -82,6 +127,11 @@
 - 【v1.1】**审计 Skill 越权修 DOM**：契约层禁止 `patch/diff/changes` 字段；Skill 层 `<STOP>` 与「只报告」红线；CI 对报告重新校验。
 - 【v1.1】**定调子与审计口径冲突**：审计以 `design-direction.md` 为唯一基线，`checks[]` 必须逐条覆盖 `forbidden:<n>`，缺失即契约失败。
 - 【v1.1】**多入口漂移**：入口只允许软链接或生成副本，禁止手写；`sync-agents --check` + 分叉扫描进 CI。
+- 【v2.0】**平台栈选型反复**：M6 设人工决策门，结论写入受 CODEOWNERS 保护的 `ui-flow.config.json#platforms`，变更栈视为主版本变更并走迁移脚本。
+- 【v2.0】**原生截图/CI 成本高**：截图由本地 `capture-previews` 生成并提交（与 web 一致）；CI 只做静态校验，模拟器任务作为夜间可选。
+- 【v2.0】**令牌漂移**：`tokens.json` 单一来源，各平台产物为生成物，CI 校验一致性。
+- 【v2.0】**规则膨胀**：Skill 正文不增长，平台细节全部放 `references/platforms/<p>.md`，按 brief 声明的平台按需读取。
+- 【v2.0】**同一 feature 多平台并发写 gate.json**：同一 feature 的多平台变体在同一 worktree 内串行产出；需要并行则拆 feature（`<f>-<platform>`）并在 brief 中互相引用。
 
 ---
 
@@ -103,3 +153,30 @@
 - [x] 一键激活：`scripts/init.mjs`（`npx github:vince6799/ui-flow init`）—— 安装 + 生成入口 + 校验，幂等，32 个测试通过
 - [ ] M4 测试：`tests/contracts.test.mjs`、`tests/cross-agent.test.mjs`（fixtures ×3 Agent、3×3 交叉、越界样例）；更新 `cli.test` / `worktree-concurrency.test` / `agents-sync.test` 夹具（写入 design-direction 与 audit-report）
 - [ ] M5 文档：README 技能表与门禁表、getting-started 多 Agent 入口节、troubleshooting 新错误码、CHANGELOG 1.1.0
+
+待完成（v2.0 多平台扩展，仅规划；先完成上面的 v1.1 项，再按 M6 → M9 顺序）：
+- [ ] M6 人工决策门 D1–D4（桌面栈 / 移动栈 / 平台粒度 / 截图产物）→ 写入 `ui-flow.config.json#platforms`
+- [ ] M6 协议 v2.0：brief `platforms`、gate `platforms[]` 与 `variant.platform` / `approval.platform`、`view_locks` 取代 `dom_lock_path`
+- [ ] M6 目录布局 `ui/<platform>/V<n>` + `migrate-v2.mjs`；`design/tokens.json` + `gen-tokens.mjs`
+- [ ] M7 `packages/ui-<stack>` 骨架、`tiers.json.platform`、按平台的导入扫描与边界规则
+- [ ] M8 六个 Skill 的平台化（正文不增长，平台细节入 `references/platforms/<p>.md`）、`capture-previews.mjs`、按平台 CI
+- [ ] M9 多平台并发/一致性测试、平台文档、CHANGELOG 2.0.0
+
+---
+
+## 6. 【v2.0】平台矩阵（速查；栈为 M6 决策门的推荐 default，最终以 `ui-flow.config.json#platforms` 为准）
+
+| 平台 | 推荐栈 | 包 / 入口 | Tier 1（设计系统原生） | Tier 2（适配器） | Tier 3（自建） | 四态 Mock 与截图 | 视图锁键名 | 审计基线 |
+|------|--------|-----------|------------------------|------------------|----------------|------------------|------------|----------|
+| web（现状） | React + Tonic UI v3 | `packages/ui` → `@ui-flow/ui` | `src/tonic/` | `src/antd/`（ConfigProvider 前缀隔离） | `src/custom/` | `?state=` + Playwright | `data-testid` | WCAG 2.1 |
+| macos | D1：Electron（default）/ Tauri / SwiftUI | `packages/ui-desktop`（或 `ui-macos`） | Tonic 语义 → 平台主题（窗口/菜单/快捷键原语） | 第三方桌面库经适配器 | Tonic 风格自建 | 窗口态注入 + Playwright `_electron` / XCUITest | `testid` / `accessibilityIdentifier` | macOS HIG（VoiceOver、Dynamic Type、键盘快捷键） |
+| windows | 同 D1 | 同上 | 同上（Fluent 语义映射） | 同上 | 同上 | 同上 + DPI 100–200% 截图 | `testid` / `AutomationProperties.AutomationId` | Fluent 2 + WCAG（Narrator、高对比度） |
+| linux | 同 D1（GTK 为原生选项） | 同上 | 同上（GNOME 语义映射） | 同上 | 同上 | 同上 + 主题/深色模式 | `testid` / GTK accessible name | GNOME HIG（键盘导航、主题） |
+| android | D2：React Native（default）/ Flutter / Compose | `packages/ui-mobile`（或 `ui-android`） | Tonic 语义 → RN 主题（Material 3 映射） | RN 第三方库经适配器 | Tonic 风格自建 | `__UI_FLOW_STATE__` 注入 + Detox/Maestro、`adb` | `testID` / `testTag` | Material 3 可访问性（TalkBack、48dp、字体 200%） |
+| ios | 同 D2 | 同上 | Tonic 语义 → RN 主题（HIG 映射） | 同上 | 同上 | 同上 + `xcrun simctl` | `testID` / `accessibilityIdentifier` | iOS HIG（VoiceOver、Dynamic Type、44pt、安全区） |
+
+规则：
+- 变体 ID `V<n>` 在 feature 内全局唯一，`platform` 字段区分平台；同一代码库服务多平台（如 RN 同时出 android/ios）可以，但**每个声明平台必须有独立的 V<n>、四态截图与审计报告**。
+- 平台专属代码放 `features/<f>/ui/<platform>/`，跨平台共享放 `ui/_shared/`；`_shared/` 不得直接导入任何平台被禁 UI 库。
+- Tier 2/3 登记必须带 `platform`；`check-tiers` 按 `platform + tier` 校验目录。
+- 若 D1/D2 选择原生栈，`scan-imports` 按 `importPatterns` 扫描 `import` 语句；导入白名单按平台配置。

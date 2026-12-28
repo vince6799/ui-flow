@@ -2,6 +2,7 @@
 
 > v1.0.0 已交付（见 `docs/CHANGELOG.md`）。本版为 **v1.1 增量**：新增审美与审计两个 Skill、多 Agent 入口防分叉、一键 `init`，对应任务与验收标准以【v1.1】标注。
 > **v2.0 多平台扩展（M6–M9）仅规划、未实施**：在 web 之上增加 desktop（macOS / Windows / Linux）与 mobile（Android / iOS）UI 流程支持，以【v2.0】标注。设计原则不变：同一套 brief → design-direction → 变体 → 审计 → 人工门禁 → API 接入，同一套门禁状态机与 Tier 1→2→3 隔离规则，只是增加「平台轴」。
+> **v2.1 交互门户（M10）仅规划、未实施**：新增 Server Web 页面，提供 ui-flow 的完整交互过程（review UI 与 approve/reject）；以【v2.1】标注。
 > 路径约定：Plan 中的 `.skills/` 即仓库单一事实源 `skills/<name>/SKILL.md`；`.claude/skills`、`.agents/skills`、`.cursor/rules`、`AGENTS.md` 均为薄引用（见 §2 M4）。
 
 本计划只规划**工作流引擎、Skills 规范、门禁协议与自动化校验**的开发与迭代（不包含业务功能页面开发），目标是交付一套可复用、可测试、可支持多人并发的 Agent UI 工作流包。
@@ -24,6 +25,7 @@
 - 【v2.0】**平台隔离底座**：每个技术栈一个包（web `packages/ui` 不变；新增 `packages/ui-desktop` / `packages/ui-mobile` 或按原生平台拆包），各自遵循 Tier 1（设计系统原生实现）/ Tier 2（第三方库经适配器隔离）/ Tier 3（Tonic 风格自建）；`tiers.json` 与导入扫描按平台配置。
 - 【v2.0】**平台中立令牌**：`design/tokens.css` 升级为 `design/tokens.json` 单一来源，生成 CSS / SwiftUI Asset Catalog / Compose Theme / WinUI Resource 等产物，CI 校验生成物与源一致。
 - 【v2.0】**平台工具链**：`scripts/capture-previews.mjs`（按平台采集四态截图）、`view-lock.<platform>.json`（替代 web 专属的 `dom-lock.json`）、按平台的审计参考与度量方法。
+- 【v2.1】**Server Web 页面（review UI + approve）**：`scripts/server.mjs`（零依赖 Node HTTP，`ui-flow serve`）+ 单页前端（`web/` 目录）；浏览 feature/brief/design-direction/变体四态截图/audit-report/checklist，并在页面上完成 **人工 review → approve / reject**；写入复用 `scripts/lib/state-machine.mjs`（与 CLI 同一状态机、同一记录格式）；审批必须由人本机交互确认，Agent 不得自助审批。
 
 ---
 
@@ -102,6 +104,20 @@
 - [ ] 令牌一致性测试：`tokens.json` 变更后各平台生成物未更新 → CI 失败（类似 `sync-agents --check`）。
 - [ ] 文档：`docs/ui-flow/platforms/<stack>.md` 接入指南（环境、模拟器、截图、签名）；故障排查新增平台章节；`CHANGELOG` 2.0.0 与迁移说明。
 
+
+### 【v2.1 仅规划】M10：Server Web 页面 —— 交互式工作流门户（Day 23–25）
+- [ ] **`scripts/server.mjs`（零新增运行时依赖，只用 Node 内置模块）**：`ui-flow serve [--port 4173] [--root <repo>]`；只监听 `127.0.0.1`（`--host` 显式可选并打印风险提示）；启动时在终端打印一次性会话 token；静态资源 + JSON API 同源提供。
+- [ ] **页面（`web/` 单页，无框架依赖）**：
+  - 首页：feature 列表（state · platforms · 已审批变体 · 待确认平台任务 `platformTasks` · 是否有 design-direction/audit-report）
+  - 功能页：`brief.md` 渲染 · `design-direction.md` 渲染 · 变体对照（V1/V2/V3 并排，四态 empty/loading/error/success 切换与 lightbox）· `audit-report` 摘要（blocker/major/minor 列表 + `checks[]` 逐项结果）· `checklist.md` 逐项展示与证据链接
+  - 审批面板：**approve** 表单（`--by` 人工姓名 + 勾选「我已人工审阅」+ 终端 token 校验；有 blocker 时需填写 waiver 原因 ≥8 字）；**reject** 表单（原因 ≥8 字 + `--purge` 选项，展示待清理的 `api/` 文件清单）；操作后实时刷新 `gate.json` 状态与 history
+  - 仅做「读 + 审批写」：不提供编辑业务代码、改 tokens、改 brief、跳过门禁的能力
+- [ ] **同一状态机**：把 `gate.mjs` 的 approve / reject 逻辑抽到 `scripts/lib/approve.mjs`，CLI 与 server 共用；审批记录新增可选 `source: "cli" | "web"`（`gate.schema.json` 向后兼容）；每次写入前复跑契约校验（design-direction / audit-report / 平台启用 / Agent 名黑名单）；server 内对同一 feature 的 gate 写入加串行锁（文件锁），并发请批排队。
+- [ ] **防 Agent 自助审批**：仅 `127.0.0.1` + 一次性 token（`Authorization` 或 `X-Ui-Flow-Token`，TTY 打印、页面输入一次存入 session）+ 交互式确认字段（`confirm: "human-reviewed"` 字样）+ `Origin`/`Referer` 同源校验与 CSRF token；AGENTS.md 硬规则补充「不得读取/复用 token、不得直接调用审批 API」；审批日志含 `by`、`source=web`、`at`；CI 的 `replayHistory` 与 Agent 名黑名单照常复核。
+- [ ] **文件写入边界**：server 只允许写 `specs/<feature>/gate.json`（及审批时的人类确认表单生成的 `audit_waiver` 字段），其余一律只读；不写 `features/**`、`packages/ui/**`、`design/**`；不持久化浏览器输入。
+- [ ] **测试 `tests/server.test.mjs`（临时仓库 + 随机端口）**：列表/详情 API；无 token 401；缺人工确认字段 403；approve 在有 blocker 且无 waiver 时 400；reject 原因过短 400；`--purge` 删除已登记的 `api/` 文件；并发两个 approve 请求串行化且 gate `history` 无重复；与 CLI approve 的结果字段逐项一致（同一状态机）；启动不引入 `node_modules` 依赖。
+- [ ] **文档**：`docs/ui-flow/server.md`（启动、端口、token、局域网共享 `--host` 的风险提示与禁用场景）；README 命令表；getting-started 增加「Web 审批」与「CLI 审批」等价的流程；troubleshooting（token 失效、端口占用、写入被拒、403/400）；CHANGELOG。
+
 ---
 
 ## 3. 验收标准（Skill/工作流级）
@@ -118,6 +134,8 @@
 10. 【v2.0】**视图锁**：`api-integrator` 对每个已审批平台生成并校验 `view-lock.<platform>.json`，键名按平台（`testid` / `testID` / `testTag` / `accessibilityIdentifier`）。
 11. 【v2.0】**审计口径**：审计报告 `checks[]` 按平台覆盖专属分类（触摸目标 / 动态字体 / 安全区 / DPI / 屏幕阅读器 / 快捷键 / 窗口态），度量值写入 `evidence`。
 12. 【v2.0】**令牌单一来源**：`design/tokens.json` 是唯一真源，各平台生成物与之一致，否则 CI 失败。
+13. 【v2.1】**Web 门户闭环**：通过 Server Web 页面可完整走完「浏览 feature → 审阅 brief/调子/四态截图/审计 → approve 或 reject → `gate.json` 更新」；approve/reject 必须带人工确认字段与本机 token；与 CLI 审批产生的 `gate.json` 字段（state、approvals/rejections、history、audit_waiver）逐项一致。
+14. 【v2.1】**审批防绕过**：无 token → 401；缺交互确认 → 403；blocker 无 waiver → 400；Agent 名 `--by` 拒绝；server 只监听 127.0.0.1（除显式 `--host` 且打印风险提示）；仅写 `specs/<feature>/gate.json`；零新增运行时依赖。
 
 ---
 
@@ -134,6 +152,11 @@
 - 【v2.0】**令牌漂移**：`tokens.json` 单一来源，各平台产物为生成物，CI 校验一致性。
 - 【v2.0】**规则膨胀**：Skill 正文不增长，平台细节全部放 `references/platforms/<p>.md`，按 brief 声明的平台按需读取。
 - 【v2.0】**同一 feature 多平台并发写 gate.json**：同一 feature 的多平台变体在同一 worktree 内串行产出；需要并行则拆 feature（`<f>-<platform>`）并在 brief 中互相引用。
+- 【v2.1】**Agent 通过 HTTP 自助审批**：server 仅监听 `127.0.0.1` + 一次性 TTY token + 交互确认字段 + 同源/CSRF 校验；AGENTS 硬规则禁止 Agent 读取 token 或调用审批 API；CI 复核审批记录。
+- 【v2.1】**局域网暴露风险**：默认仅 127.0.0.1；`--host 0.0.0.0` 需显式参数并打印风险提示（token 仍必需），文档标注共享场景与关闭方式。
+- 【v2.1】**并发写 gate.json**：server 侧文件锁串行化写入；写前重新读取并执行状态机校验；冲突返回 409 并提示刷新重试。
+- 【v2.1】**门户与 CLI 双实现漂移**：把 approve/reject 逻辑抽到 `scripts/lib/approve.mjs` 单一实现，CLI 与 server 共用；测试校验两条路径结果一致。
+- 【v2.1】**只读不改业务**：server 权限白名单只含 `specs/<feature>/gate.json`；拒绝任何写 `features/**` / `packages/ui/**` / `design/**` 的端点。
 
 ---
 
@@ -165,6 +188,7 @@
 - [ ] M7 `packages/ui-<stack>` 骨架、`tiers.json.platform`、按平台的导入扫描与边界规则
 - [ ] M8 六个 Skill 的平台化（正文不增长，平台细节入 `references/platforms/<p>.md`）、`capture-previews.mjs`、按平台 CI
 - [ ] M9 多平台并发/一致性测试、平台文档、CHANGELOG 2.0.0
+- [ ] M10（v2.1 仅规划）Server Web 页面：`scripts/server.mjs` + `web/` 单页（feature 列表 / brief / 调子 / 四态对照 / 审计 / checklist）+ approve/reject 面板 + 一次性 token 防 Agent 自助审批 + `scripts/lib/approve.mjs` 共用状态机 + `tests/server.test.mjs` + 文档
 
 ---
 

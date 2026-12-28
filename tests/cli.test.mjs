@@ -2,7 +2,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { existsSync, readFileSync } from "node:fs";
-import { makeFixture, gate, write, writeVariants, writeIntegration, goodBrief, cleanup } from "./helpers/fixture.mjs";
+import { makeFixture, gate, write, writeVariants, writeIntegration, writeDesignDirection, writeAuditReport, goodBrief, cleanup } from "./helpers/fixture.mjs";
 
 let root;
 before(async () => {
@@ -38,6 +38,8 @@ test("ready 前置：brief 必须 ready 且 lint 通过、截图必须存在", a
 
 test("完整 CLI 流程：ready → approve（需人工确认）→ integrate → reject --purge", async () => {
   await writeVariants(root, "orders");
+  await writeDesignDirection(root, "orders");
+  await writeAuditReport(root, "orders", "V1");
   let r = gate(["ready", "--feature", "orders", "--variants", "specs/orders/variants.json"], { root });
   assert.equal(r.status, 0, r.stderr);
   assert.equal(JSON.parse(readFileSync(path.join(root, "specs/orders/gate.json"), "utf8")).state, "ui_ready");
@@ -98,6 +100,7 @@ test("打回后新变体必须用新 ID；V2 走完流程", async () => {
   assert.ok(r.stderr.includes("DUPLICATE_VARIANT"), r.stderr);
 
   await writeVariants(root, "orders", { id: "V2" });
+  await writeDesignDirection(root, "orders");
   r = gate(["ready", "--feature", "orders", "--variants", "specs/orders/variants.json"], { root });
   assert.equal(r.status, 0, r.stderr);
   const g = JSON.parse(readFileSync(path.join(root, "specs/orders/gate.json"), "utf8"));

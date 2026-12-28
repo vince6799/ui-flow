@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "skill": "ui-audit-guidelines",
+  "feature": "orders",
+  "variant": "V1",
+  "audited_at": "2025-01-02T03:04:05Z",
+  "baseline": "specs/orders/design-direction.md",
+  "checks": [
+    {
+      "rule": "alignment",
+      "status": "pass",
+      "note": ""
+    },
+    {
+      "rule": "numbers",
+      "status": "pass",
+      "note": ""
+    },
+    {
+      "rule": "states",
+      "status": "pass",
+      "note": ""
+    },
+    {
+      "rule": "copy",
+      "status": "pass",
+      "note": ""
+    },
+    {
+      "rule": "contrast",
+      "status": "pass",
+      "note": "正文 12.6:1"
+    },
+    {
+      "rule": "a11y",
+      "status": "pass",
+      "note": ""
+    },
+    {
+      "rule": "motion",
+      "status": "na",
+      "note": "无过渡"
+    },
+    {
+      "rule": "density",
+      "status": "pass",
+      "note": "一屏 14 行"
+    },
+    {
+      "rule": "forbidden:1",
+      "status": "pass",
+      "note": ""
+    },
+    {
+      "rule": "forbidden:2",
+      "status": "pass",
+      "note": ""
+    },
+    {
+      "rule": "forbidden:3",
+      "status": "pass",
+      "note": ""
+    }
+  ],
+  "items": [],
+  "blocker_count": 0
+}

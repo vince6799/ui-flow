@@ -11,7 +11,7 @@ import { appendFile, readFile, rm, writeFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { checkBoundaries, gitChangedFiles } from "../scripts/check-boundaries.mjs";
 import { loadConfig } from "../scripts/lib/config.mjs";
-import { check, cleanup, gate, git, goodBrief, makeFixture, write, writeIntegration, writeVariants } from "./helpers/fixture.mjs";
+import { check, cleanup, gate, git, goodBrief, makeFixture, write, writeIntegration, writeAuditReport, writeDesignDirection, writeVariants } from "./helpers/fixture.mjs";
 
 let app;
 let cfg;
@@ -48,6 +48,8 @@ test("3 个并发 worktree：阻断 / 阻断 / 打回清理，合并后无串写
   assert.equal(gate(["init", "--feature", "alpha"], { root: alpha }).status, 0);
   await write(path.join(alpha, "specs/alpha/brief.md"), goodBrief("alpha"));
   await writeVariants(alpha, "alpha");
+  await writeDesignDirection(alpha, "alpha");
+  await writeAuditReport(alpha, "alpha", "V1");
   assert.equal(gate(["ready", "--feature", "alpha", "--variants", "specs/alpha/variants.json"], { root: alpha }).status, 0);
   assert.equal(gate(["approve", "--feature", "alpha", "--by", "张三", "--variant", "V1"], { root: alpha, ...HUMAN }).status, 0);
   const integration = await writeIntegration(alpha, "alpha", ["features/alpha/api/client.ts", "features/alpha/api/dto.ts"]);
@@ -111,6 +113,8 @@ test("3 个并发 worktree：阻断 / 阻断 / 打回清理，合并后无串写
   await rm(path.join(beta, "features/beta/api"), { recursive: true });
   await write(path.join(beta, "specs/beta/brief.md"), goodBrief("beta"));
   await writeVariants(beta, "beta");
+  await writeDesignDirection(beta, "beta");
+  await writeAuditReport(beta, "beta", "V1");
   assert.equal(gate(["ready", "--feature", "beta", "--variants", "specs/beta/variants.json"], { root: beta }).status, 0);
   assert.equal(gate(["approve", "--feature", "beta", "--by", "李四", "--variant", "V1"], { root: beta, ...HUMAN }).status, 0);
   await write(path.join(beta, "features/beta/api/client.ts"), "export {};\n");

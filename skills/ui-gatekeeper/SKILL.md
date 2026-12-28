@@ -27,9 +27,15 @@ node scripts/gate.mjs status --feature <feature>          # 期望 state=ui_read
 node scripts/scan-imports.mjs                             # 无裸导入
 node scripts/check-tiers.mjs                              # 降级已登记
 test ! -d features/<feature>/api && echo "no api/ dir"    # 变体阶段不得有 api/
+node scripts/skill-output-check.mjs audit-report --feature <feature>   # 审计契约通过
 ```
 
-任一失败 → 在 checklist 标注 FAIL，并直接进入「打回」话术（仍由人工执行命令）。
+**呈审前必须调用 `ui-audit-guidelines`**（或读取已有的 `specs/<feature>/audit-report.json`）：以 `design-direction.md` 为基线，产出 `audit-report.json` + `audit-report.md`。审计只报告不改 DOM。
+
+- `blocker_count > 0` → 在 checklist 标注阻塞项并建议人工 `reject`；`approve` 会被门禁拒绝，除非人工加 `--waive-audit "<原因≥8字>"`（写入 `approvals[].audit_waiver`）。
+- `audit-report` 缺失或未通过契约 → 不能进入呈审。
+
+任一机械核验失败 → 在 checklist 标注 FAIL，并直接进入「打回」话术（仍由人工执行命令）。
 
 ### 2. 生成验收清单
 
@@ -45,7 +51,7 @@ test ! -d features/<feature>/api && echo "no api/ dir"    # 变体阶段不得�
   V2  empty/loading/error/success
 验收清单：specs/<feature>/checklist.md
 
-通过 → 在终端执行：
+通过 → 在终端执行（需 audit 0 blocker；若有 blocker 需人工加 --waive-audit "<原因≥8字>"）：
   node scripts/gate.mjs approve --feature <feature> --by <你的姓名> --variant V2 --checklist specs/<feature>/checklist.md
 打回 → 在终端执行：
   node scripts/gate.mjs reject --feature <feature> --by <你的姓名> --reason "<原因，≥8 字>" --purge

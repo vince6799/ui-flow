@@ -15,6 +15,7 @@ import path from "node:path";
 import readline from "node:readline";
 import { fail, ok, parseArgs, usage, warn } from "./lib/cli.mjs";
 import { lintBrief } from "./lib/brief.mjs";
+import { checkAuditReportFile, checkDesignDirectionFile } from "./lib/contracts.mjs";
 import { INIT_HINT, isInitialized, loadConfig } from "./lib/config.mjs";
 import { isDir, isFile, nowIso, rel, resolveRoot, today } from "./lib/paths.mjs";
 import { GateError, assertGateShape, createGate, isApiAllowed, nowIso as isoNow, replayHistory, transition } from "./lib/state-machine.mjs";
@@ -25,7 +26,8 @@ const USAGE = `ui-flow gate —— 功能级门禁状态机
   validate  --feature <f> | --all                          校验 Schema、不变量与 history 合法性
   status    --feature <f>                                  打印当前门禁状态
   ready     --feature <f> --variants <variants.json>       draft → ui_ready（校验四态截图与 brief）
-  approve   --feature <f> --by <name> --variant V<n>       ui_ready → ui_approved（仅人工）
+  approve   --feature <f> --by <name> --variant V<n>       ui_ready → ui_approved（仅人工；需 audit-report 无 blocker 或 --waive-audit）
+            [--waive-audit "<原因≥8字>"]                 人工豁免审计阻塞项（写入 approval.audit_waiver）
   reject    --feature <f> --by <name> --reason <text>      任意 → draft，重置 ui_approved（仅人工）
   integrate --feature <f> --integration <file>             ui_approved → api_integrated
   reintegrate --feature <f> --by <name> --reason <text>    api_integrated → ui_approved（仅人工）
@@ -198,6 +200,8 @@ await run(async () => {
         for (const [state, p] of Object.entries(v.four_states ?? {})) mustExist(p, `变体 ${v.id} 的 ${state} 截图`);
         mustExist(v.checklist_ref, `变体 ${v.id} 的 checklist`);
       }
+      const dd = await checkDesignDirectionFile(root, f, cfg);
+      if (!dd.ok) fail(`design-direction.md 未通过契约（先运行 design-director）：\n  ${dd.errors.join("\n  ")}`);
       const { gate: next } = await transition(gate, "ready", { variants }, { agentNames: cfg.agentNames });
       await writeGate(f, next);
       ok(`${f}: draft → ui_ready（${variants.map((v) => v.id).join(", ")}）。请人工审阅后执行 approve 或 reject`);
@@ -206,14 +210,32 @@ await run(async () => {
     case "approve": {
       const f = requireFeature();
       const gate = await readGate(f);
-      await confirmHuman(`approve ${f} variant ${args.variant} by ${args.by}`);
-      const { gate: next } = await transition(gate, "approve", { by: args.by, variant_id: args.variant, checklist_ref: args.checklist, comment: args.comment }, {
+      const audit = await checkAuditReportFile(root, f, cfg);
+      if (!audit.ok) fail(`audit-report 未通过契约（先运行 ui-audit-guidelines）：\n  ${audit.errors.join("\n  ")}`);
+      const blockers = audit.stats.blockers ?? 0;
+      let waive = null;
+      if (blockers > 0) {
+        const reason = typeof args["waive-audit"] === "string" ? args["waive-audit"] : "";
+        if (!reason) {
+          const blockerItems = (audit.report?.items ?? []).filter((i) => i.severity === "blocker");
+          fail(
+            `审计存在 ${blockers} 个阻塞项，不能直接批准（建议人工 reject 交回 brief-to-variants）：\n` +
+              blockerItems.map((i) => `  - [${i.id}] ${i.category} ${i.testid}: ${i.finding}`).join("\n") +
+              `\n如确需带阻塞项批准，由人工加 --waive-audit "<原因≥8字>"（写入审批记录）`,
+          );
+        }
+        waive = { reason: String(reason).trim(), at: isoNow() };
+      } else if (args["waive-audit"] && args["waive-audit"] !== true) {
+        warn("audit 无阻塞项，--waive-audit 被忽略");
+      }
+      await confirmHuman(`approve ${f} variant ${args.variant} by ${args.by}${waive ? `（豁免 ${blockers} 个 blocker：${waive.reason}）` : ""}`);
+      const { gate: next } = await transition(gate, "approve", { by: args.by, variant_id: args.variant, checklist_ref: args.checklist, comment: args.comment, audit_waiver: waive }, {
         actorType: "human",
         agentNames: cfg.agentNames,
         now: isoNow(),
       });
       await writeGate(f, next);
-      ok(`${f}: ui_ready → ui_approved（variant=${args.variant}）。API 阶段已解锁，可运行 api-integrator`);
+      ok(`${f}: ui_ready → ui_approved（variant=${args.variant}）${waive ? `，已记录审计豁免（${blockers} 个 blocker）` : "，审计 0 blocker"}。API 阶段已解锁，可运行 api-integrator`);
       break;
     }
     case "reject": {

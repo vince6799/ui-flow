@@ -143,3 +143,13 @@ test("手改 gate.json 绕过：不变量与 history 重放都能发现", async 
   byAgent.history.unshift({ at: "2025-01-01T00:00:00Z", event: "ready", from: "draft", to: "ui_ready", actor_type: "agent" });
   assert.ok(replayHistory({ ...byAgent, state: "ui_approved" }).some((e) => e.includes("human")));
 });
+
+test("审批记录可携带 audit_waiver；原因过短被拒绝", async () => {
+  let g = createGate("demo");
+  g = (await transition(g, "ready", { variants: [V("V1")] })).gate;
+  await assert.rejects(transition(g, "approve", { variant_id: "V1", by: "张三", audit_waiver: { reason: "短" } }, HUMAN), (e) => e.code === "WAIVER_REASON_TOO_SHORT");
+  const r = await transition(g, "approve", { variant_id: "V1", by: "张三", audit_waiver: { reason: "无权限态下周补，先合并主流程" } }, HUMAN);
+  assert.equal(r.gate.approvals[0].audit_waiver.reason, "无权限态下周补，先合并主流程");
+  assert.ok(/^\d{4}-\d{2}-\d{2}T/.test(r.gate.approvals[0].audit_waiver.at));
+  assert.deepEqual(validate(await loadSchema("gate.schema.json"), r.gate), []);
+});

@@ -58,7 +58,7 @@ node scripts/gate.mjs init --feature my-feature
 | 2 | `design-director` | 定调子：反 AI 模板腔，企业控制台密度/层次，Tonic UI v3 语义对齐；输出 `design-direction.md` | 契约校验通过 → `<STOP>` |
 | 3 | `brief-to-variants` | 只读 brief，产出 2–3 个实质差异的变体，每个覆盖 empty/loading/error/success 四态并截图；`gate → ui_ready` | 输出对照表 → `<STOP>`，不审批、不写 api/ |
 | 4 | `ui-audit-guidelines` | 门禁前交互与可访问性审计（对齐/等宽数字/三态/文案/对比度/键盘），只出报告与阻塞项 | 报告生成 → `<STOP>`，不改 DOM |
-| 5 | `ui-gatekeeper` | 生成 checklist、挂载截图证据、核验禁区；**打印** approve/reject 命令交人工执行；确认落盘 | 呈审后 → `<STOP>`，永不代替人工 |
+| 5 | `ui-gatekeeper` | 生成 checklist、挂载截图与审计证据、核验禁区；**打印** approve/reject 命令交人工执行；确认落盘 | 呈审后 → `<STOP>`，永不代替人工 |
 | 6 | `api-integrator` | 先 `assert-api-allowed`；DOM 锁、OpenAPI→DTO 映射、只写 `api/`；冲突上报而不改 UI；`gate → api_integrated` | integrate 成功 → `<STOP>` |
 
 ## 门禁一览（CI 强制）
@@ -72,6 +72,7 @@ node scripts/gate.mjs init --feature my-feature
 | R5 | `packages/ui/src/antd\|custom` 有未登记组件 | `tiers.json` 登记 + `human:` 批准 |
 | R6 | gate.json 审批由 Agent 签署 / history 不连续 | 无，手改无效 |
 | R7 | Agent 入口与 `skills/` 不一致，或仓库内存在 `skills/` 之外的 `SKILL.md` 副本（分叉） | `node scripts/sync-agents.mjs` 重新生成；删除副本 |
+| R8 | `design-direction.md` / `audit-report.json` 未通过契约；`ui_ready+` 缺 design-direction、`ui_approved+` 缺 audit-report；有 blocker 批准却无 `audit_waiver` | 运行 `design-director` / `ui-audit-guidelines` 重新产出；blocker 由人工处理或 `--waive-audit "<原因≥8字>"` |
 
 ## 常用命令
 
@@ -84,6 +85,8 @@ node scripts/scan-imports.mjs
 node scripts/check-tiers.mjs
 node scripts/check-boundaries.mjs --base main [--label design-tokens]
 node scripts/check-scope.mjs                     # 工具包仓库范围检查（业务仓库自动跳过）
+node scripts/skill-output-check.mjs design-direction --feature <f>   # design-direction 契约
+node scripts/skill-output-check.mjs audit-report --feature <f>       # audit-report 契约（联动 forbidden:n）
 node scripts/ui-flow-check.mjs [--base main] [--skip gate,...]
 node scripts/sync-agents.mjs [--check|--copy]
 npm test

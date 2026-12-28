@@ -22,8 +22,11 @@
 - 初始化前置：`gate.mjs` 与 `ui-flow-check.mjs` 在未初始化的 UI 开发仓库中拒绝运行并提示 `npx github:vince6799/ui-flow init`；`AGENTS.md` 硬规则第 0 条与 `CLAUDE.md` 模板要求「先初始化再执行 Skill」；工具包仓库不视为 UI 开发仓库。
 - 工具包仓库边界：`.uiflow-toolkit` 标记 + `scripts/check-scope.mjs`（`ui-flow-check` 的 `scope` 步骤，CI 强制）——本仓库只允许工作流相关内容，拦截 `features/` `api/` 业务 `specs/<feature>/`；`init` 不复制该标记。
 
-### 待完成（见 docs/PLAN.md §5）
-- design-direction / audit-report 输出契约校验器与门禁接线；跨 Agent 一致性测试。
+- 输出契约：`scripts/lib/contracts.mjs` + `scripts/skill-output-check.mjs`（design-direction 五章节/基调词 5–8/Tier 2·3 登记联动/禁止效果拦截；audit-report 八分类 + `forbidden:n` 覆盖 + 越界字段禁止 + blocker 一致性）。
+- 门禁接线：`gate.mjs ready` 要求 design-direction 通过契约；`approve` 要求 audit-report 通过且 `blocker_count === 0`，或人工 `--waive-audit "<原因≥8字>"` 写入 `approvals[].audit_waiver`（`gate.schema.json` 新增可选字段）；`ui-flow-check` 新增 `outputs` 步骤。
+- Skill 接入：`brief-to-variants` 先确保 design-direction 通过契约并遵守禁止清单；`ui-gatekeeper` 呈审前调用 `ui-audit-guidelines` 并提示 `--waive-audit`。
+- 测试：`tests/contracts.test.mjs`（契约校验与门禁拦截）、`tests/cross-agent.test.mjs`（三 Agent 产出样例 + 3×3 交叉 + 越界样例拒绝 + 入口字节一致），总计 50 个用例。
+- 文档：README 技能/门禁表与命令、getting-started 输出契约自检、troubleshooting 新错误码。
 
 ## 1.0.0 — 2025-01
 

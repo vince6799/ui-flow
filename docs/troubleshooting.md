@@ -24,6 +24,11 @@
 | `INVALID_GATE` | gate.json 不符合 Schema 或被手改 | 不要手改；用 CLI 重新走流程 |
 | `INVARIANT_*` | `ui_approved` / `state` / `api_integration` 不一致 | 同上，通常是手改导致 |
 | 退出码 3（assert-api-allowed） | 门禁阻断 | 先人工 approve |
+| `WAIVER_REASON_TOO_SHORT` | `--waive-audit` 原因 < 8 字 | 写清楚豁免原因（进入审批记录） |
+| `audit-report 未通过契约` | 报告缺分类/缺 forbidden:n/越界字段/blocker_count 不符 | 重跑 `ui-audit-guidelines`；`skill-output-check.mjs audit-report --feature <f>` 查看明细 |
+| `审计存在 N 个阻塞项，不能直接批准` | 页面上有 blocker 却要 approve | 建议人工 `reject` 交回 brief-to-variants；确需豁免由人工加 `--waive-audit "<原因≥8字>"` |
+| `design-direction.md 未通过契约`（ready） | 调子文档缺章节/基调词不可度量/Tier 2/3 未登记/含禁止效果 | 让 `design-director` 重写；`skill-output-check.mjs design-direction --feature <f>` 查看明细 |
+| `outputs` 步骤失败 | specs 下已有 design-direction / audit-report 未通过契约，或状态与产物不匹配 | 对应修复或重新生成；可 `--skip outputs` 临时跳过（PR 前必须修） |
 
 ## 2. `brief-lint` 报错
 
@@ -38,6 +43,10 @@
 | 引用了不存在的假设 A7 | 改为存在的编号或 `user` |
 | 包含未完成标记 | 删除 `TBD/TODO/???`；HTML 注释里的不算 |
 | `status=ready` 但 `grill_rounds` 超过上限 | frontmatter `grill_rounds` 改为 ≤ 2 |
+| design-direction 契约：`基调词必须 5–8 条` / `不可度量` | 按 `skills/design-director/references/tone-rules.md` 改写为可度量描述 |
+| design-direction 契约：`对齐表 Tier 2 组件不在 tiers.json` | 改用 Tier 1，或先在 `packages/ui` 独立 PR 登记该组件 |
+| audit-report 契约：`缺少分类「x」` / `缺少基线禁止项 forbidden:n` | `checks[]` 必须覆盖 8 个分类 + design-direction §2 的每一条禁止项 |
+| audit-report 契约：`越界字段` | 报告只写文字建议，禁止 `patch/diff/changes/fix/dom/css` 字段 |
 | brief.md 未通过 lint（`gate.mjs ready`） | 先修 brief；`status` 必须 `ready` |
 
 ## 3. 扫描器报错

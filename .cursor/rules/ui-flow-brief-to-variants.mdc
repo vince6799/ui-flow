@@ -20,7 +20,11 @@ alwaysApply: false
 node scripts/brief-lint.mjs specs/<feature>/brief.md      # 通过且 status=ready
 node scripts/gate.mjs status --feature <feature>          # state=draft（打回后也是 draft）
 node scripts/check-tiers.mjs                              # tiers.json 合法
+node scripts/skill-output-check.mjs design-direction --feature <feature>   # 调子契约通过
 ```
+
+**design-direction.md 是变体的唯一调子契约**：不存在或未通过契约 → 先调用 `design-director` 生成 `specs/<feature>/design-direction.md`（不要跳过）。
+变体必须逐条遵守其 §2 禁止清单，并以 §3 的 Tonic 语义对齐表选组件层级。
 
 ## 硬禁区（触碰即失败，CI 会拦截）
 
@@ -49,14 +53,14 @@ node scripts/check-tiers.mjs                              # tiers.json 合法
 4. 用本地 Mock 驱动四态并截图到 `specs/<feature>/previews/`。
 5. 生成 `variants.json`、`checklist.md`（AC 行先填好，PASS/FAIL 留空给人工）。
 6. `node scripts/scan-imports.mjs` 必须通过。
-7. `node scripts/gate.mjs ready --feature <feature> --variants specs/<feature>/variants.json` → `ui_ready`。
+7. `node scripts/gate.mjs ready --feature <feature> --variants specs/<feature>/variants.json` → `ui_ready`（会重新校验 brief 与 design-direction 契约，任一失败即拒绝）。
 
 ## 终止条件：输出后暂停
 
 第 7 步成功后 **立即停止**。不要：
 - 自行审批或运行 `gate.mjs approve` / `reject`
 - 创建 `api/`、接入接口、「顺手」处理数据层
-- 修改 brief.md、packages/ui、tokens.css
+- 修改 brief.md、design-direction.md、packages/ui、tokens.css
 
 <STOP>
 输出变体对照表（V1/V2/V3 · 四态截图路径 · 一句话差异）后停止，等待人工审阅。

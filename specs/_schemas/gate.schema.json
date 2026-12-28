@@ -97,7 +97,17 @@
         "at": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T" },
         "variant_id": { "type": "string", "pattern": "^V[1-9][0-9]*$" },
         "checklist_ref": { "$ref": "#/$defs/relPath" },
-        "comment": { "type": "string" }
+        "comment": { "type": "string" },
+        "audit_waiver": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["reason", "at"],
+          "description": "人工豁免审计阻塞项（blocker > 0 且仍要 approve 时必填）",
+          "properties": {
+            "reason": { "type": "string", "minLength": 8 },
+            "at": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T" }
+          }
+        }
       }
     },
     "rejection": {

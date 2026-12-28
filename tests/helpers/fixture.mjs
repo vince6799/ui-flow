@@ -99,6 +99,87 @@ updated: 2025-01-01
 `;
 }
 
+
+export function goodDesignDirection(feature) {
+  return `---
+skill: design-director
+feature: ${feature}
+updated: 2025-01-01
+---
+
+# Design Direction: ${feature}
+
+## 1. Tone Keywords
+
+- **紧凑** — 表格行高 40px，一屏至少 12 行
+- **鲜明** — 主操作使用 primary 语义色且唯一
+- **克制** — 仅用令牌层次，无装饰效果
+- **可扫读** — 数字列右对齐并使用 tabular-nums
+- **一致** — 间距落在 4/8/12/16/24 刻度
+
+## 2. Forbidden
+
+- 噪点、颗粒、光斑辉光、玻璃拟态等装饰效果
+- 视差、3D 翻转、滚动触发的大段动效、跑马灯
+- 营销页式全屏 hero、三列 emoji 卡片
+
+## 3. Tonic Semantic Mapping
+
+| Area | Tonic UI v3 component / token | Tier |
+|------|-------------------------------|------|
+| 工具栏 / 筛选 | Tonic Button · Input · Select；\`--uiflow-space-2/4\` | 1 |
+| 列表 | DataTable | 2 |
+| 空态 | EmptyState | 3 |
+
+## 4. Hierarchy & Density
+
+1. 信息优先级：工具栏 → 列表 → 分页；主操作唯一且右对齐。
+2. 表格：表头 13px/600，单元格 14px/400，行高 40px，数字列 \`tabular-nums\`。
+
+## 5. Motion & Feedback
+
+- 仅状态切换与展开/折叠使用过渡，时长 ≤ 200ms，\`prefers-reduced-motion\` 下关闭。
+`;
+}
+
+export async function writeDesignDirection(root, feature) {
+  const rel = `specs/${feature}/design-direction.md`;
+  await write(path.join(root, rel), goodDesignDirection(feature));
+  return rel;
+}
+
+export function goodAuditReport(feature, variant = "V1") {
+  return {
+    schema_version: 1,
+    skill: "ui-audit-guidelines",
+    feature,
+    variant,
+    audited_at: "2025-01-02T00:00:00Z",
+    baseline: `specs/${feature}/design-direction.md`,
+    checks: [
+      { rule: "alignment", status: "pass", note: "" },
+      { rule: "numbers", status: "pass", note: "" },
+      { rule: "states", status: "pass", note: "" },
+      { rule: "copy", status: "pass", note: "" },
+      { rule: "contrast", status: "pass", note: "" },
+      { rule: "a11y", status: "pass", note: "" },
+      { rule: "motion", status: "na", note: "无过渡" },
+      { rule: "density", status: "pass", note: "" },
+      { rule: "forbidden:1", status: "pass", note: "" },
+      { rule: "forbidden:2", status: "pass", note: "" },
+      { rule: "forbidden:3", status: "pass", note: "" },
+    ],
+    items: [],
+    blocker_count: 0,
+  };
+}
+
+export async function writeAuditReport(root, feature, variant = "V1", overrides = {}) {
+  const rel = `specs/${feature}/audit-report.json`;
+  await write(path.join(root, rel), JSON.stringify({ ...goodAuditReport(feature, variant), ...overrides }, null, 2));
+  return rel;
+}
+
 export async function writeVariants(root, feature, { id = "V1" } = {}) {
   const preview = path.join(root, "specs", feature, "previews");
   for (const s of ["empty", "loading", "error", "success"]) await touch(path.join(preview, `${id}-${s}.png`));

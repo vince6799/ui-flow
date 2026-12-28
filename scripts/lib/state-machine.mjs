@@ -154,6 +154,12 @@ export async function transition(gate, event, payload = {}, ctx = {}) {
         checklist_ref: payload.checklist_ref ?? variant.checklist_ref,
       };
       if (payload.comment) rec.comment = String(payload.comment);
+      if (payload.audit_waiver) {
+        const w = payload.audit_waiver;
+        const reason = String(w?.reason ?? "").trim();
+        if (reason.length < 8) throw new GateError("WAIVER_REASON_TOO_SHORT", "--waive-audit 的原因至少 8 个字（进入审计记录）");
+        rec.audit_waiver = { reason, at: w.at ?? at };
+      }
       const errs = validate(schema.$defs.approval, rec, schema);
       if (errs.length) throw new GateError("INVALID_APPROVAL", errs.join("; "));
       next.approvals.push(rec);

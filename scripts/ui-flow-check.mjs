@@ -6,6 +6,7 @@ import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { checkBoundaries, gitChangedFiles } from "./check-boundaries.mjs";
 import { checkToolkitScope } from "./check-scope.mjs";
+import { checkAuditReportFile, checkDesignDirectionFile } from "./lib/contracts.mjs";
 import { checkTiers } from "./check-tiers.mjs";
 import { scanImports } from "./scan-imports.mjs";
 import { lintBrief } from "./lib/brief.mjs";
@@ -83,6 +84,42 @@ await step("init", async () => {
 });
 
 await step("scope", async () => checkToolkitScope(root));
+
+await step("outputs", async () => {
+  const violations = [];
+  let n = 0;
+  for (const f of await listSpecDirs()) {
+    const dir = path.join(root, cfg.specsDir, f);
+    const ddFile = path.join(dir, "design-direction.md");
+    const arFile = path.join(dir, "audit-report.json");
+    const gateFile = path.join(dir, "gate.json");
+    let state = null;
+    if (isFile(gateFile)) {
+      try {
+        state = JSON.parse(await readFile(gateFile, "utf8")).state;
+      } catch {}
+    }
+    if (isFile(ddFile)) {
+      n++;
+      const r = await checkDesignDirectionFile(root, f, cfg);
+      violations.push(...r.errors.map((e) => `${cfg.specsDir}/${f}/design-direction.md: ${e}`));
+    } else if (state && state !== "draft") {
+      violations.push(`${cfg.specsDir}/${f}/design-direction.md: state=${state} 但缺少 design-direction.md`);
+    }
+    if (isFile(arFile)) {
+      n++;
+      const r = await checkAuditReportFile(root, f, cfg);
+      if (!r.ok) violations.push(...r.errors.map((e) => `${cfg.specsDir}/${f}/audit-report.json: ${e}`));
+      else if ((r.stats.blockers ?? 0) > 0 && state === "ui_approved") {
+        const waiver = JSON.parse(await readFile(gateFile, "utf8")).approvals?.at(-1)?.audit_waiver;
+        if (!waiver) violations.push(`${cfg.specsDir}/${f}/audit-report.json: 有 ${r.stats.blockers} 个 blocker 且 state=ui_approved，但审批记录没有 audit_waiver`);
+      }
+    } else if (state === "ui_approved" || state === "api_integrated") {
+      violations.push(`${cfg.specsDir}/${f}/audit-report.json: state=${state} 但缺少 audit-report.json`);
+    }
+  }
+  return { ok: violations.length === 0, summary: `${n} 份输出`, violations };
+});
 
 await step("boundaries", async () => {
   let files = null;

@@ -146,16 +146,16 @@
 - [x] Skill `order` 重排（griller 1 → director 2 → variants 3 → audit 4 → gatekeeper 5 → integrator 6）、`.claude-plugin/plugin.json` 收录、`sync-agents` 重新生成入口
 
 待完成（下一轮，按顺序）：
-- [ ] M1 契约：`scripts/lib/contracts.mjs` + `scripts/skill-output-check.mjs`（design-direction / audit-report 校验，含 forbidden:n 覆盖与 Tier 联动）
-- [ ] M1 Schema：`gate.schema.json` 审批记录增加可选 `audit_waiver`
-- [ ] M2 接入：`brief-to-variants`（前置检查后调用 design-director；变体遵循禁止清单）、`ui-gatekeeper`（呈审前调用 ui-audit-guidelines；approve 提示 `--waive-audit`）
-- [ ] 门禁接线：`gate.mjs ready` 要求 design-direction 通过契约；`gate.mjs approve` 要求 audit-report 通过契约且 `blocker_count === 0` 或 `--waive-audit`
-- [ ] `ui-flow-check.mjs` 增加 `outputs` 步骤
+- [x] M1 契约：`scripts/lib/contracts.mjs` + `scripts/skill-output-check.mjs`（design-direction / audit-report 校验，含 forbidden:n 覆盖与 Tier 联动）
+- [x] M1 Schema：`gate.schema.json` 审批记录增加可选 `audit_waiver`
+- [x] M2 接入：`brief-to-variants`（前置检查后调用 design-director；变体遵循禁止清单）、`ui-gatekeeper`（呈审前调用 ui-audit-guidelines；approve 提示 `--waive-audit`）
+- [x] 门禁接线：`gate.mjs ready` 要求 design-direction 通过契约；`gate.mjs approve` 要求 audit-report 通过契约且 `blocker_count === 0` 或 `--waive-audit`
+- [x] `ui-flow-check.mjs` 增加 `outputs` 步骤
 - [x] M4 防分叉：`sync-agents.mjs --check` 增加分叉扫描（`skills/` 之外的 `SKILL.md`、陈旧入口）
 - [x] 一键激活：`scripts/init.mjs`（`npx github:vince6799/ui-flow init`）—— 安装 + 生成入口 + 校验，幂等，32 个测试通过
 - [x] 工具包仓库范围护栏：`.uiflow-toolkit` + `scripts/check-scope.mjs` + `scope` 步骤（只允许工作流内容；业务仓库自动跳过）
-- [ ] M4 测试：`tests/contracts.test.mjs`、`tests/cross-agent.test.mjs`（fixtures ×3 Agent、3×3 交叉、越界样例）；更新 `cli.test` / `worktree-concurrency.test` / `agents-sync.test` 夹具（写入 design-direction 与 audit-report）
-- [ ] M5 文档：README 技能表与门禁表、getting-started 多 Agent 入口节、troubleshooting 新错误码、CHANGELOG 1.1.0
+- [x] M4 测试：`tests/contracts.test.mjs`、`tests/cross-agent.test.mjs`（fixtures ×3 Agent、3×3 交叉、越界样例）；更新 `cli.test` / `worktree-concurrency.test` / `agents-sync.test` 夹具（写入 design-direction 与 audit-report）
+- [x] M5 文档：README 技能表与门禁表、getting-started 多 Agent 入口节、troubleshooting 新错误码、CHANGELOG 1.1.0
 
 待完成（v2.0 多平台扩展，仅规划；先完成上面的 v1.1 项，再按 M6 → M9 顺序）：
 - [ ] M6 人工决策门 D1–D4（桌面栈 / 移动栈 / 平台粒度 / 截图产物）→ 写入 `ui-flow.config.json#platforms`

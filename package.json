@@ -19,10 +19,12 @@
     "worktree": "bash scripts/worktree.sh",
     "init": "node scripts/init.mjs",
     "init:status": "node scripts/init.mjs --status",
-    "check:scope": "node scripts/check-scope.mjs"
+    "check:scope": "node scripts/check-scope.mjs",
+    "check:outputs": "node scripts/skill-output-check.mjs all"
   },
   "bin": {
     "ui-flow": "./scripts/init.mjs",
-    "ui-flow-gate": "./scripts/gate.mjs"
+    "ui-flow-gate": "./scripts/gate.mjs",
+    "ui-flow-output-check": "./scripts/skill-output-check.mjs"
   }
 }

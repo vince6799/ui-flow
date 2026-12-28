@@ -87,11 +87,22 @@ cd ../<repo>-wt/order-list
 |------|-------------|-----------|--------------|
 | 1 | 「用 brief-griller 处理这个需求：……」 | init gate、写草稿 brief、最多 2 轮选择题 | 写代码、无限追问 |
 | 2 | 回复选择题（如 `1B 2A`）或「跳过」 | 更新 brief，`status: ready` | 继续第 3 轮 |
-| 3 | 「继续，出变体」 | brief-to-variants：V1/V2 + 四态截图，`gate → ui_ready` | 审批、写 api/ |
-| 4 | **人工**在终端审阅截图后执行 approve / reject | ui-gatekeeper：呈审、确认落盘 | 代替人工审批 |
+| 3 | 「继续，出变体」 | brief-to-variants：先确保 design-direction.md 通过契约，再出 V1/V2 + 四态截图，`gate → ui_ready` | 审批、写 api/ |
+| 4 | 「继续，做门禁前审计并呈审」 | ui-audit-guidelines：以 design-direction 为基线输出 `audit-report.json/.md`（只报告不改 DOM）；ui-gatekeeper 挂证据并**打印** approve/reject 命令 | 代替人工审批、修改业务 DOM |
 | 5 | 「继续，接入 API，接口定义在 api/openapi.yaml」 | api-integrator：门禁校验、DOM 锁、映射、`gate → api_integrated` | 改 UI、绕过门禁 |
 
-### 2.3 提交与合并
+### 2.3 输出契约自检（提交前）
+
+```bash
+node scripts/skill-output-check.mjs design-direction --feature <f>   # 调子文档契约
+node scripts/skill-output-check.mjs audit-report --feature <f>       # 审计报告契约（checks 覆盖 forbidden:n）
+node scripts/gate.mjs ready --feature <f> --variants specs/<f>/variants.json   # 前置：brief + design-direction
+node scripts/gate.mjs approve --feature <f> --by <姓名> --variant V<n>         # 前置：audit 0 blocker，或人工 --waive-audit "<原因≥8字>"
+```
+
+> 审计有 blocker 时 `approve` 被拒绝；建议人工 `reject` 交回 brief-to-variants。确需带阻塞项合并的，由**人工**加 `--waive-audit "<原因≥8字>"`，写入 `approvals[].audit_waiver`。
+
+### 2.4 提交与合并
 
 ```bash
 npm run check                                             # 本地静态检查
@@ -101,7 +112,7 @@ git push -u origin feature/order-list                     # 开 PR
 
 PR 上 CI 会：跑全部检查 → 挂载 `specs/*/previews/*.png` 为 artifact 并评论索引 → 拦截任何违规。
 
-### 2.4 多 Agent 并行
+### 2.5 多 Agent 并行
 
 每个功能一个 worktree，Agent 只写 `specs/<f>/**` 与 `features/<f>/**`，因此：
 - Claude Code / Codex / Cursor 可以同时跑不同功能，`gate.json` 天然按功能隔离，不会串写。

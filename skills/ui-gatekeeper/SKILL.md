@@ -2,7 +2,7 @@
 name: ui-gatekeeper
 description: Human-approval gate for UI variants. Generates the acceptance checklist from brief acceptance criteria, attaches preview/screenshot evidence, verifies isolation rules (no bare antd imports, no unregistered tier fallback, no api/ files), then prints the exact approve or reject commands for a HUMAN to run and confirms the recorded state in specs/<feature>/gate.json. On rejection it verifies ui_approved was reset and stale api/ artifacts were purged, then hands back to brief-to-variants. The agent must NEVER approve, reject, or set UI_FLOW_HUMAN_CONFIRM itself. Triggers (EN/zh): 验收, 审批 UI, 提交审批, gate check, 打回, reject variant, run the gate, ready for review. Not for API integration.
 summary: 人工验收门禁：生成 checklist、挂载截图证据、打印 approve/reject 命令交人工执行、确认落盘
-order: 3
+order: 5
 ---
 
 # ui-gatekeeper — 人工验收门禁

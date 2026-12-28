@@ -1,11 +1,15 @@
 {
   "name": "ui-flow",
   "description": "Agent UI workflow toolkit: brief-griller → brief-to-variants → ui-gatekeeper (human gate) → api-integrator, with gate state machine, component isolation and CI guardrails",
-  "version": "1.0.0",
-  "author": { "name": "vince_ding" },
+  "version": "1.1.0",
+  "author": {
+    "name": "vince_ding"
+  },
   "skills": [
     "./skills/brief-griller",
+    "./skills/design-director",
     "./skills/brief-to-variants",
+    "./skills/ui-audit-guidelines",
     "./skills/ui-gatekeeper",
     "./skills/api-integrator"
   ],

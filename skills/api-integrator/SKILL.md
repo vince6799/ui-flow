@@ -2,7 +2,7 @@
 name: api-integrator
 description: Wire the human-approved UI variant to real APIs, ONLY after specs/<feature>/gate.json has ui_approved=true (enforced by gate.mjs assert-api-allowed and by CI). Maps OpenAPI operations to DTOs (api-map.json), locks the approved DOM via data-testid (dom-lock.json), writes only features/<feature>/api/** files, adapts response shapes in the api layer without touching layout, reports any UI/API conflict instead of changing the UI, and records the integration in gate.json (api_integrated). Triggers (EN/zh): 接入 API, 联调, 对接后端, integrate API, wire the backend, connect endpoints, bind data. Refuses to run when the gate is not approved.
 summary: 审批后接入 API：门禁强校验、OpenAPI→DTO 映射、DOM 锁、冲突上报、gate → api_integrated
-order: 4
+order: 6
 ---
 
 # api-integrator — 审批后接入 API

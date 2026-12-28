@@ -2,7 +2,7 @@
 name: brief-to-variants
 description: Read specs/<feature>/brief.md as a READ-ONLY contract (must be status=ready) and produce 2–3 genuinely different UI variants under features/<feature>/ui/V<n>, each with mandatory four-state mocks (empty/loading/error/success) and screenshots, built ONLY from @ui-flow/ui components. Registers variants in specs/<feature>/variants.json, moves gate.json to ui_ready, then STOPS before any human approval or API work. Hard-forbidden zones (api/, packages/ui/, design/tokens.css, bare antd imports) are blocked. Triggers (EN/zh): 出变体, 生成 UI 变体, 做 mock, 变体设计, generate variants, mock the UI, design options. Never writes api/ and never self-approves.
 summary: 只读 brief → 2–3 个 UI 变体（四态 Mock + 截图 + variants.json），gate → ui_ready 后暂停
-order: 2
+order: 3
 ---
 
 # brief-to-variants — brief → 多变体（纯 Mock）

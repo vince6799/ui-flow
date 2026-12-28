@@ -8,9 +8,11 @@
 | 顺序 | Skill | 用途 | 入口 |
 |------|-------|------|------|
 | 1 | `brief-griller` | 需求拷问 → specs/<feature>/brief.md：草稿先行、ASSUMPTION 标记、最多 2 轮选择题、超轮自动降级 | `skills/brief-griller/SKILL.md` |
-| 2 | `brief-to-variants` | 只读 brief → 2–3 个 UI 变体（四态 Mock + 截图 + variants.json），gate → ui_ready 后暂停 | `skills/brief-to-variants/SKILL.md` |
-| 3 | `ui-gatekeeper` | 人工验收门禁：生成 checklist、挂载截图证据、打印 approve/reject 命令交人工执行、确认落盘 | `skills/ui-gatekeeper/SKILL.md` |
-| 4 | `api-integrator` | 审批后接入 API：门禁强校验、OpenAPI→DTO 映射、DOM 锁、冲突上报、gate → api_integrated | `skills/api-integrator/SKILL.md` |
+| 2 | `design-director` | 定调子：反 AI 模板腔，企业控制台密度/层次，Tonic UI v3 语义对齐，输出 design-direction.md | `skills/design-director/SKILL.md` |
+| 3 | `brief-to-variants` | 只读 brief → 2–3 个 UI 变体（四态 Mock + 截图 + variants.json），gate → ui_ready 后暂停 | `skills/brief-to-variants/SKILL.md` |
+| 4 | `ui-audit-guidelines` | 门禁前交互与可访问性审计：对齐/等宽数字/三态/按钮文案/对比度/键盘，只出报告与阻塞项，不改 DOM | `skills/ui-audit-guidelines/SKILL.md` |
+| 5 | `ui-gatekeeper` | 人工验收门禁：生成 checklist、挂载截图证据、打印 approve/reject 命令交人工执行、确认落盘 | `skills/ui-gatekeeper/SKILL.md` |
+| 6 | `api-integrator` | 审批后接入 API：门禁强校验、OpenAPI→DTO 映射、DOM 锁、冲突上报、gate → api_integrated | `skills/api-integrator/SKILL.md` |
 
 ## 任何 Agent 都必须遵守的硬规则
 

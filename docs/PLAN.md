@@ -1,4 +1,4 @@
-# 工作流与 Skills 系统开发 Plan v1.1（聚焦基础设施本身）
+# 工作流与 Skills 系统开发 Plan v1.1 + v2.0（多平台仅规划；聚焦基础设施本身）
 
 > v1.0.0 已交付（见 `docs/CHANGELOG.md`）。本版为 **v1.1 增量**：新增审美与审计两个 Skill、多 Agent 入口防分叉、一键 `init`，对应任务与验收标准以【v1.1】标注。
 > **v2.0 多平台扩展（M6–M9）仅规划、未实施**：在 web 之上增加 desktop（macOS / Windows / Linux）与 mobile（Android / iOS）UI 流程支持，以【v2.0】标注。设计原则不变：同一套 brief → design-direction → 变体 → 审计 → 人工门禁 → API 接入，同一套门禁状态机与 Tier 1→2→3 隔离规则，只是增加「平台轴」。
@@ -71,7 +71,7 @@
   - D2 移动栈：A. React Native（复用 TS/DTO/令牌，UI 组件需独立 Tier 1 实现，推荐 default）　B. Flutter　C. 原生 SwiftUI + Jetpack Compose
   - D3 平台粒度：A. 一个 brief 声明平台集合，全平台审批后才解锁 API（推荐 default）　B. 按平台分阶段解锁（通过拆 feature 实现，如 `orders-macos`，brief 中互相引用）
   - D4 截图产物：A. 本地 `capture-previews` 生成并提交 PNG（推荐 default，与 web 一致）　B. CI 模拟器生成（夜间任务）
-- [ ] 协议 v2.0（破坏性，升主版本）：brief frontmatter 新增必填 `platforms`；`gate.json` 新增 `platforms[]`（来自 brief），`variants[].platform`、`approvals[].platform` 必填；`api_integration.view_locks{<platform>: path}` 取代 `dom_lock_path`，`dom_verified` → `view_verified`（每平台一项）。
+- [ ] 协议 v2.0（破坏性，升主版本）：brief frontmatter 新增必填 `platforms`（取值 `web` · `macos` · `windows` · `linux` · `android` · `ios` 的非空子集）；`gate.json` 新增 `platforms[]`（来自 brief），`variants[].platform`、`approvals[].platform` 必填；`api_integration.view_locks{<platform>: path}` 取代 `dom_lock_path`，`dom_verified` → `view_verified`（每平台一项）。
 - [ ] 目录布局 v2.0：`features/<f>/ui/<platform>/V<n>/`（web 也迁入 `ui/web/`，保持对称）；预览 `specs/<f>/previews/<platform>/V<n>-{empty,loading,error,success}.png`；跨平台共享代码放 `features/<f>/ui/_shared/`（不是变体，不要求出截图/审计）；平台专属 API 客户端放 `features/<f>/api/<platform>/`（仍匹配现有 api 路径门禁）。
 - [ ] `scripts/migrate-v2.mjs`：迁移 `ui/V<n>` → `ui/web/V<n>`，重写 `variants.json` / `gate.json` 中的路径与新增字段（history 不改写，仅在末尾追加 `migrate` 记录）。
 - [ ] `design/tokens.json` 单一来源 + 生成器（`scripts/gen-tokens.mjs`）：CSS 变量、SwiftUI `Color` 扩展 / Asset Catalog、Compose `ColorScheme`、WinUI `ResourceDictionary`、RN `Theme`；`tokens.css` 变为生成物。
@@ -95,7 +95,7 @@
 - [ ] CI：静态检查按平台配置运行；预览 artifact 与 PR 评论按平台分组；模拟器截图作为夜间可选 job（D4=B 时必选）；`sync-agents --check` 不变。
 
 ### 【v2.0 仅规划】M9：并发、一致性与发布（Day 21–22）
-- [ ] 并发压测新增：同一 feature 声明 `web + macos + android`，验证仅 web 审批时 `ui_approved` 仍为 `false`、`api/` 被阻断；三平台全部审批后放行；打回任一平台 → 全部回 `draft` 并清理 `api/` 产物（D3=A）。
+- [ ] 并发压测新增：同一 feature 声明 `web + macos + android`，验证仅 web 审批时 `ui_approved` 仍为 `false`、`api/` 被阻断；三平台全部审批后放行；打回任一平台 → 全部回 `draft` 并清理 `api/` 产物（D3=A）。`windows` / `linux` / `ios` 同构用例复用同一夹具参数化。
 - [ ] 跨 Agent 一致性：三份 Agent 产出的 `design-direction.md`（含平台基调词）与 `audit-report.json`（含平台分类）通过同一契约校验器并可 3×3 交叉。
 - [ ] 令牌一致性测试：`tokens.json` 变更后各平台生成物未更新 → CI 失败（类似 `sync-agents --check`）。
 - [ ] 文档：`docs/ui-flow/platforms/<stack>.md` 接入指南（环境、模拟器、截图、签名）；故障排查新增平台章节；`CHANGELOG` 2.0.0 与迁移说明。
@@ -135,7 +135,7 @@
 
 ---
 
-## 5. v1.1 实施进度（供续作）
+## 5. 实施进度（v1.1 与 v2.0 仅规划；供续作）
 
 已完成（本次）：
 - [x] `docs/PLAN.md`（本文件）

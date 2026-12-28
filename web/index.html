@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ui-flow 工作流门户</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div id="token-gate" class="gate">
+      <div class="gate-card">
+        <h1>ui-flow 工作流门户</h1>
+        <p>输入终端启动 <code>ui-flow serve</code> 时打印的会话 token（仅本次会话有效，请勿提供给 Agent）。</p>
+        <input id="token-input" type="password" placeholder="会话 token" autocomplete="off" spellcheck="false" />
+        <button id="token-submit">进入</button>
+        <div id="token-error" class="error" hidden></div>
+      </div>
+    </div>
+
+    <div id="app" hidden>
+      <header class="topbar">
+        <div class="brand">ui-flow <span class="muted">工作流门户</span></div>
+        <div class="meta">
+          <span id="enabled-platforms" class="muted"></span>
+          <button id="refresh-btn" class="btn ghost">刷新</button>
+        </div>
+      </header>
+
+      <div class="layout">
+        <aside class="sidebar">
+          <div class="sidebar-title">Features</div>
+          <div id="feature-list" class="feature-list"></div>
+          <div id="pending-tasks" class="pending-tasks"></div>
+        </aside>
+
+        <main id="detail" class="detail">
+          <div class="empty">← 选择左侧 feature 开始 review</div>
+        </main>
+      </div>
+    </div>
+
+    <div id="toast" class="toast" hidden></div>
+    <script src="/app.js"></script>
+  </body>
+</html>

@@ -26,6 +26,7 @@ ui-flow init --status                             # 查看安装、入口、启�
 ui-flow platforms add android,ios                 # 后期新增平台 → 加入待办任务（pending，不立即启用）
 ui-flow platforms start android,ios               # 由用户确认开始：任务 → active，平台才进入 enabledPlatforms
 ui-flow platforms list                            # 已启用 / 待确认任务 / 可用平台
+ui-flow serve [--port 4173]                       # 启动 Server Web 门户：浏览 + review UI + 人工 approve/reject
 
 # 方式 B：在本工具包仓库内开发（只允许开发工作流本身，见下）
 npm test                                   # 32 个用例：状态机 · lint · 扫描器 · CLI · init · 3 worktree 并发 · 跨 Agent 一致性
@@ -54,7 +55,7 @@ node scripts/gate.mjs init --feature my-feature
 | `.github/CODEOWNERS` | 基础设施与 gate.json 的评审归属 | M3 |
 | `.claude/skills/` `.agents/skills/` `.cursor/rules/` `AGENTS.md` | 由 `sync-agents.mjs` 生成的跨 Agent 加载产物 | M4 |
 | `tests/` | `node --test`，零依赖 | M4 |
-| `docs/` | 接入指南 · 故障排查 · CHANGELOG | M5 |
+| `docs/` · `web/` | 接入指南 · 故障排查 · CHANGELOG · Server Web 门户单页（`ui-flow serve`，M10） | M5 |
 
 ## 四个 Skill
 
@@ -94,6 +95,7 @@ node scripts/check-boundaries.mjs --base main [--label design-tokens]
 node scripts/check-scope.mjs                     # 工具包仓库范围检查（业务仓库自动跳过）
 node scripts/skill-output-check.mjs design-direction --feature <f>   # design-direction 契约
 node scripts/skill-output-check.mjs audit-report --feature <f>       # audit-report 契约（联动 forbidden:n）
+ui-flow serve [--port 4173]                                          # Server Web 门户（review UI + approve/reject；默认 127.0.0.1）
 node scripts/gen-tokens.mjs [--check]                               # design/tokens.json → tokens.css + 各平台产物
 node scripts/migrate-v2.mjs [--dry-run]                              # v1 → v2 迁移（platforms / ui/<platform> / view_locks）
 npm run platforms -- list | add <p1,p2> | remove <p1,p2>             # 管理本仓库启用平台（ui-flow.config.json#enabledPlatforms）

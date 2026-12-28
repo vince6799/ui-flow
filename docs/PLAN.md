@@ -105,18 +105,18 @@
 - [ ] 文档：`docs/ui-flow/platforms/<stack>.md` 接入指南（环境、模拟器、截图、签名）；故障排查新增平台章节；`CHANGELOG` 2.0.0 与迁移说明。
 
 
-### 【v2.1 仅规划】M10：Server Web 页面 —— 交互式工作流门户（Day 23–25）
-- [ ] **`scripts/server.mjs`（零新增运行时依赖，只用 Node 内置模块）**：`ui-flow serve [--port 4173] [--root <repo>]`；只监听 `127.0.0.1`（`--host` 显式可选并打印风险提示）；启动时在终端打印一次性会话 token；静态资源 + JSON API 同源提供。
-- [ ] **页面（`web/` 单页，无框架依赖）**：
+### M10：Server Web 页面 —— 交互式工作流门户（Day 23–25，已交付）
+- [x] **`scripts/server.mjs`（零新增运行时依赖，只用 Node 内置模块）**：`ui-flow serve [--port 4173] [--root <repo>]`；只监听 `127.0.0.1`（`--host` 显式可选并打印风险提示）；启动时在终端打印一次性会话 token；静态资源 + JSON API 同源提供。
+- [x] **页面（`web/` 单页，无框架依赖）**：
   - 首页：feature 列表（state · platforms · 已审批变体 · 待确认平台任务 `platformTasks` · 是否有 design-direction/audit-report）
   - 功能页：`brief.md` 渲染 · `design-direction.md` 渲染 · 变体对照（V1/V2/V3 并排，四态 empty/loading/error/success 切换与 lightbox）· `audit-report` 摘要（blocker/major/minor 列表 + `checks[]` 逐项结果）· `checklist.md` 逐项展示与证据链接
   - 审批面板：**approve** 表单（`--by` 人工姓名 + 勾选「我已人工审阅」+ 终端 token 校验；有 blocker 时需填写 waiver 原因 ≥8 字）；**reject** 表单（原因 ≥8 字 + `--purge` 选项，展示待清理的 `api/` 文件清单）；操作后实时刷新 `gate.json` 状态与 history
   - 仅做「读 + 审批写」：不提供编辑业务代码、改 tokens、改 brief、跳过门禁的能力
-- [ ] **同一状态机**：把 `gate.mjs` 的 approve / reject 逻辑抽到 `scripts/lib/approve.mjs`，CLI 与 server 共用；审批记录新增可选 `source: "cli" | "web"`（`gate.schema.json` 向后兼容）；每次写入前复跑契约校验（design-direction / audit-report / 平台启用 / Agent 名黑名单）；server 内对同一 feature 的 gate 写入加串行锁（文件锁），并发请批排队。
-- [ ] **防 Agent 自助审批**：仅 `127.0.0.1` + 一次性 token（`Authorization` 或 `X-Ui-Flow-Token`，TTY 打印、页面输入一次存入 session）+ 交互式确认字段（`confirm: "human-reviewed"` 字样）+ `Origin`/`Referer` 同源校验与 CSRF token；AGENTS.md 硬规则补充「不得读取/复用 token、不得直接调用审批 API」；审批日志含 `by`、`source=web`、`at`；CI 的 `replayHistory` 与 Agent 名黑名单照常复核。
-- [ ] **文件写入边界**：server 只允许写 `specs/<feature>/gate.json`（及审批时的人类确认表单生成的 `audit_waiver` 字段），其余一律只读；不写 `features/**`、`packages/ui/**`、`design/**`；不持久化浏览器输入。
-- [ ] **测试 `tests/server.test.mjs`（临时仓库 + 随机端口）**：列表/详情 API；无 token 401；缺人工确认字段 403；approve 在有 blocker 且无 waiver 时 400；reject 原因过短 400；`--purge` 删除已登记的 `api/` 文件；并发两个 approve 请求串行化且 gate `history` 无重复；与 CLI approve 的结果字段逐项一致（同一状态机）；启动不引入 `node_modules` 依赖。
-- [ ] **文档**：`docs/ui-flow/server.md`（启动、端口、token、局域网共享 `--host` 的风险提示与禁用场景）；README 命令表；getting-started 增加「Web 审批」与「CLI 审批」等价的流程；troubleshooting（token 失效、端口占用、写入被拒、403/400）；CHANGELOG。
+- [x] **同一状态机**：把 `gate.mjs` 的 approve / reject 逻辑抽到 `scripts/lib/approve.mjs`，CLI 与 server 共用；审批记录新增可选 `source: "cli" | "web"`（`gate.schema.json` 向后兼容）；每次写入前复跑契约校验（design-direction / audit-report / 平台启用 / Agent 名黑名单）；server 内对同一 feature 的 gate 写入加串行锁（文件锁），并发请批排队。
+- [x] **防 Agent 自助审批**：仅 `127.0.0.1` + 一次性 token（`Authorization` 或 `X-Ui-Flow-Token`，TTY 打印、页面输入一次存入 session）+ 交互式确认字段（`confirm: "human-reviewed"` 字样）+ `Origin`/`Referer` 同源校验与 CSRF token；AGENTS.md 硬规则补充「不得读取/复用 token、不得直接调用审批 API」；审批日志含 `by`、`source=web`、`at`；CI 的 `replayHistory` 与 Agent 名黑名单照常复核。
+- [x] **文件写入边界**：server 只允许写 `specs/<feature>/gate.json`（及审批时的人类确认表单生成的 `audit_waiver` 字段），其余一律只读；不写 `features/**`、`packages/ui/**`、`design/**`；不持久化浏览器输入。
+- [x] **测试 `tests/server.test.mjs`（临时仓库 + 随机端口）**：列表/详情 API；无 token 401；缺人工确认字段 403；approve 在有 blocker 且无 waiver 时 400；reject 原因过短 400；`--purge` 删除已登记的 `api/` 文件；并发两个 approve 请求串行化且 gate `history` 无重复；与 CLI approve 的结果字段逐项一致（同一状态机）；启动不引入 `node_modules` 依赖。
+- [x] **文档**：`docs/ui-flow/server.md`（启动、端口、token、局域网共享 `--host` 的风险提示与禁用场景）；README 命令表；getting-started 增加「Web 审批」与「CLI 审批」等价的流程；troubleshooting（token 失效、端口占用、写入被拒、403/400）；CHANGELOG。
 
 ---
 
@@ -188,7 +188,7 @@
 - [ ] M7 `packages/ui-<stack>` 骨架、`tiers.json.platform`、按平台的导入扫描与边界规则
 - [ ] M8 六个 Skill 的平台化（正文不增长，平台细节入 `references/platforms/<p>.md`）、`capture-previews.mjs`、按平台 CI
 - [ ] M9 多平台并发/一致性测试、平台文档、CHANGELOG 2.0.0
-- [ ] M10（v2.1 仅规划）Server Web 页面：`scripts/server.mjs` + `web/` 单页（feature 列表 / brief / 调子 / 四态对照 / 审计 / checklist）+ approve/reject 面板 + 一次性 token 防 Agent 自助审批 + `scripts/lib/approve.mjs` 共用状态机 + `tests/server.test.mjs` + 文档
+- [x] M10（v2.1）Server Web 页面：`scripts/server.mjs` + `web/` 单页（feature 列表 / brief / 调子 / 四态对照 / 审计 / checklist）+ approve/reject 面板 + 一次性 token 防 Agent 自助审批 + `scripts/lib/approve.mjs` 共用状态机 + `tests/server.test.mjs` + 文档
 
 ---
 

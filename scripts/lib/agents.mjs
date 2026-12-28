@@ -33,6 +33,7 @@ const AGENTS_FOOTER = `
 4. 不要在功能分支上修改 \`packages/ui/**\` 与 \`design/tokens.css\`；需要时停下来上报。
 5. 每个 Skill 的 \`SKILL.md\` 末尾都有 \`<STOP>\` 块，读到即停止，等待人工输入。
 6. 平台以 \`ui-flow.config.json#enabledPlatforms\` 为准；\`platformTasks\` 中 \`pending\` 的待办平台只能由**用户确认**后执行 \`ui-flow platforms start <p>\` 开始，Agent 不得自行 \`start\`/启用平台。
+7. 不得读取/复用 \`ui-flow serve\` 的会话 token，不得直接调用审批 API；Web 审批只能由人在页面确认（勾选“我已人工审阅”）后提交。
 
 ## 本地校验
 

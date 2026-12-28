@@ -31,6 +31,7 @@ import { checkTiers } from "./check-tiers.mjs";
 const TOOLKIT = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 const USAGE = `ui-flow init —— 一键在目标仓库激活 ui-flow
   ui-flow init [--target <dir>] [--platforms web,macos] [--agents claude,pi,codex,cursor] [--copy] [--force] [--status]
+  ui-flow serve [--port 4173] [--host 127.0.0.1]     Server Web 页面（review UI + approve/reject）
   ui-flow platforms list | add <p1,p2> | start <p1,p2> | remove <p1,p2>
     add → 加入待办任务(pending，不启用)；用户确认后 start 才启用
   （全局安装：npm install -g github:vince6799/ui-flow；或 npx github:vince6799/ui-flow init …）`;
@@ -52,6 +53,13 @@ if (args.platforms !== undefined) {
 
 if (args.help || args.h || sub === "help") {
   console.log(USAGE);
+  process.exit(0);
+}
+
+// serve 子命令：Server Web 页面（review UI + approve/reject）
+if (sub === "serve") {
+  const { serveCli } = await import("./server.mjs");
+  await serveCli({ ...args, root: args.root ?? args.target });
   process.exit(0);
 }
 const agents = String(args.agents ?? AGENT_NAMES.join(",")).split(",").map((s) => s.trim()).filter(Boolean);

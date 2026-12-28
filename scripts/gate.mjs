@@ -16,6 +16,7 @@ import readline from "node:readline";
 import { fail, ok, parseArgs, usage, warn } from "./lib/cli.mjs";
 import { lintBrief, parseFrontmatter } from "./lib/brief.mjs";
 import { checkAuditReportFile, checkDesignDirectionFile } from "./lib/contracts.mjs";
+import { ActionError, approveFeature, rejectFeature } from "./lib/approve.mjs";
 import { INIT_HINT, isInitialized, loadConfig } from "./lib/config.mjs";
 import { isDir, isFile, nowIso, rel, resolveRoot, today } from "./lib/paths.mjs";
 import { PLATFORMS } from "./lib/platforms.mjs";
@@ -99,7 +100,7 @@ async function confirmHuman(action) {
 
 function run(fn) {
   return fn().catch((e) => {
-    if (e instanceof GateError) fail(`[${e.code}] ${e.message}`);
+    if (e instanceof GateError || e instanceof ActionError) fail(`[${e.code}] ${e.message}`);
     fail(e.stack ?? String(e));
   });
 }
@@ -225,54 +226,39 @@ await run(async () => {
     }
     case "approve": {
       const f = requireFeature();
-      const gate = await readGate(f);
-      const audit = await checkAuditReportFile(root, f, cfg);
-      if (!audit.ok) fail(`audit-report 未通过契约（先运行 ui-audit-guidelines）：\n  ${audit.errors.join("\n  ")}`);
-      const blockers = audit.stats.blockers ?? 0;
-      let waive = null;
-      if (blockers > 0) {
-        const reason = typeof args["waive-audit"] === "string" ? args["waive-audit"] : "";
-        if (!reason) {
-          const blockerItems = (audit.report?.items ?? []).filter((i) => i.severity === "blocker");
-          fail(
-            `审计存在 ${blockers} 个阻塞项，不能直接批准（建议人工 reject 交回 brief-to-variants）：\n` +
-              blockerItems.map((i) => `  - [${i.id}] ${i.category} ${i.testid}: ${i.finding}`).join("\n") +
-              `\n如确需带阻塞项批准，由人工加 --waive-audit "<原因≥8字>"（写入审批记录）`,
-          );
-        }
-        waive = { reason: String(reason).trim(), at: isoNow() };
-      } else if (args["waive-audit"] && args["waive-audit"] !== true) {
-        warn("audit 无阻塞项，--waive-audit 被忽略");
-      }
-      await confirmHuman(`approve ${f} variant ${args.variant} by ${args.by}${waive ? `（豁免 ${blockers} 个 blocker：${waive.reason}）` : ""}`);
-      const { gate: next } = await transition(gate, "approve", { by: args.by, variant_id: args.variant, checklist_ref: args.checklist, comment: args.comment, audit_waiver: waive }, {
-        actorType: "human",
-        agentNames: cfg.agentNames,
-        now: isoNow(),
+      const res = await approveFeature(root, cfg, f, {
+        variant_id: args.variant,
+        by: args.by,
+        checklist_ref: args.checklist,
+        comment: args.comment,
+        waiveAuditReason: typeof args["waive-audit"] === "string" ? args["waive-audit"] : undefined,
+        source: "cli",
+        confirm: confirmHuman,
       });
-      await writeGate(f, next);
-      ok(`${f}: ui_ready → ui_approved（variant=${args.variant}）${waive ? `，已记录审计豁免（${blockers} 个 blocker）` : "，审计 0 blocker"}。API 阶段已解锁，可运行 api-integrator`);
+      if (res.warning) warn(res.warning);
+      ok(`${f}: ui_ready → ui_approved（variant=${args.variant}）${res.waive ? `，已记录审计豁免（${res.blockers} 个 blocker）` : "，审计 0 blocker"}。API 阶段已解锁，可运行 api-integrator`);
       break;
     }
     case "reject": {
       const f = requireFeature();
-      const gate = await readGate(f);
-      await confirmHuman(`reject ${f} by ${args.by}${args.purge ? "（并清理 api/ 产物）" : ""}`);
-      const { gate: next, purge_files } = await transition(gate, "reject", { by: args.by, reason: args.reason, variant_id: args.variant }, {
-        actorType: "human",
-        agentNames: cfg.agentNames,
-        now: isoNow(),
+      const res = await rejectFeature(root, cfg, f, {
+        by: args.by,
+        reason: args.reason,
+        variant_id: args.variant,
+        purge: !!args.purge,
+        source: "cli",
+        confirm: confirmHuman,
       });
-      await writeGate(f, next);
-      if (purge_files.length) {
+      const prevState = res.gate.history.at(-1)?.from ?? "?";
+      if (res.purge_files.length) {
         if (args.purge) {
-          const n = await purgeFiles(purge_files);
-          ok(`${f}: ${gate.state} → draft，已清理 ${n} 个 api/ 产物`);
+          ok(`${f}: ${prevState} → draft，已清理 ${res.purged} 个 api/ 产物`);
+          for (const s of res.skipped) warn(`跳过非 api/ 路径：${s}`);
         } else {
-          warn(`${f}: ${gate.state} → draft；以下 api/ 产物需清理（加 --purge 自动删除）：\n    ${purge_files.join("\n    ")}`);
+          warn(`${f}: ${prevState} → draft；以下 api/ 产物需清理（加 --purge 自动删除）：\n    ${res.purge_files.join("\n    ")}`);
         }
       } else {
-        ok(`${f}: ${gate.state} → draft，ui_approved 已重置为 false`);
+        ok(`${f}: ${prevState} → draft，ui_approved 已重置为 false`);
       }
       console.log("下一步：运行 brief-to-variants 生成新变体（V<n> 递增）");
       break;

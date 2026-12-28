@@ -1,6 +1,6 @@
 {
   "name": "ui-flow",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Agent UI workflow toolkit: brief -> variants -> human gate -> API integration. One-command `init` activates skills for Claude Code / Codex / Pi / Cursor with gate state machine, component isolation and CI guardrails.",
   "type": "module",
   "license": "MIT",
@@ -24,7 +24,8 @@
     "tokens": "node scripts/gen-tokens.mjs",
     "tokens:check": "node scripts/gen-tokens.mjs --check",
     "migrate:v2": "node scripts/migrate-v2.mjs",
-    "platforms": "node scripts/platforms.mjs"
+    "platforms": "node scripts/platforms.mjs",
+    "serve": "node scripts/server.mjs"
   },
   "bin": {
     "ui-flow": "./scripts/init.mjs",
@@ -32,6 +33,7 @@
     "ui-flow-output-check": "./scripts/skill-output-check.mjs",
     "ui-flow-tokens": "./scripts/gen-tokens.mjs",
     "ui-flow-migrate": "./scripts/migrate-v2.mjs",
-    "ui-flow-platforms": "./scripts/platforms.mjs"
+    "ui-flow-platforms": "./scripts/platforms.mjs",
+    "ui-flow-serve": "./scripts/server.mjs"
   }
 }

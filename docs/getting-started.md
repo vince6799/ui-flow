@@ -123,6 +123,21 @@ node scripts/gate.mjs approve --feature <f> --by <姓名> --variant V<n>        
 
 > 审计有 blocker 时 `approve` 被拒绝；建议人工 `reject` 交回 brief-to-variants。确需带阻塞项合并的，由**人工**加 `--waive-audit "<原因≥8字>"`，写入 `approvals[].audit_waiver`。
 
+### 2.4.1 Web 审批（`ui-flow serve`，与 CLI 等价）
+
+```bash
+ui-flow serve                      # 打印 http://127.0.0.1:4173 与一次性会话 token
+```
+
+1. 浏览器打开打印的地址，在页面输入终端打印的 **会话 token**（仅本次进程有效，**不要提供给 Agent**）。
+2. 左侧选择 feature：查看 `brief.md`、`design-direction.md`、变体四态截图（点击放大）、`audit-report`（blocker / items / checks）与 `checklist.md`。
+3. 页面底部的「人工审批」面板：
+   - **Approve**：填姓名 → 选变体 →（有 blocker 时必须填 ≥8 字豁免原因）→ 勾选「我已人工审阅」→ 提交；
+   - **Reject**：填姓名 → 原因（≥8 字）→ 可选 `--purge` → 勾选「我已人工审阅」→ 提交。
+4. 提交后 `gate.json` 即时更新（记录 `source: "web"`），列表徽标刷新；与堆栈 CLI 命令走同一状态机，字段逐项一致。
+
+安全边界：默认仅监听 `127.0.0.1`；所有 API 需一次性 token + CSRF token；写请求必须带 `confirm: "human-reviewed"`；Agent 不得读取 token 或调用审批 API（AGENTS.md 硬规则第 7 条）。详见 `docs/ui-flow/server.md`。
+
 ### 2.5 提交与合并
 
 ```bash

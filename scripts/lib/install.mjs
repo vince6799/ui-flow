@@ -14,6 +14,7 @@ export const MANAGED = Object.freeze([
   { from: "specs/_templates", to: "specs/_templates" },
   { from: "specs/README.md", to: "specs/README.md" },
   { from: ".github/workflows/ui-gatekeeper.yml", to: ".github/workflows/ui-gatekeeper.yml" },
+  { from: "web", to: "web" },
   { from: "docs", to: "docs/ui-flow" },
 ]);
 

@@ -173,6 +173,7 @@ export async function transition(gate, event, payload = {}, ctx = {}) {
         platform: variant.platform,
         checklist_ref: payload.checklist_ref ?? variant.checklist_ref,
       };
+      if (payload.source) rec.source = payload.source;
       if (payload.comment) rec.comment = String(payload.comment);
       if (payload.audit_waiver) {
         const w = payload.audit_waiver;
@@ -198,9 +199,11 @@ export async function transition(gate, event, payload = {}, ctx = {}) {
         role: "human",
         at,
         variant_id: payload.variant_id ?? next.approved_variant ?? null,
+        ...(payload.platform ? { platform: payload.platform } : {}),
         reason,
         reset: ["ui_approved", "api_integration"],
       };
+      if (payload.source) rec.source = payload.source;
       const errs = validate(schema.$defs.rejection, rec, schema);
       if (errs.length) throw new GateError("INVALID_REJECTION", errs.join("; "));
       next.rejections.push(rec);

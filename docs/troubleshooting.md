@@ -196,3 +196,26 @@ node scripts/check-tiers.mjs 通过 → 导出到 index.ts → PR 带 ui-infra �
 | Codex / 通用 | `AGENTS.md` | 生成索引 | 重新渲染后比对 |
 
 CI 的 `Agent shims in sync` 步骤即 `node scripts/sync-agents.mjs --check`，包含以上比对与分叉扫描。
+
+---
+
+## 10. `ui-flow serve`（Server Web 页面 / 审批门户）
+
+| 现象 | 原因 | 处理 |
+|------|------|------|
+| 页面提示 token 不正确（API 401） | token 输错或进程重启后旧 token 失效 | 使用**当前终端进程**打印的 token；重启 server 后 token 会重新生成 |
+| `EADDRINUSE` / 端口已被占用 | 4173 被占用 | `ui-flow serve --port 4174`（或 `--port 0` 自动分配） |
+| `! 警告：正在监听 0.0.0.0` | 显式 `--host 0.0.0.0` 局域网暴露 | 仅受信网络临时使用；用后 `Ctrl+C` 关闭；默认改回 `127.0.0.1` |
+| 403 `CSRF_REQUIRED` | 写请求缺少/错误 `X-CSRF-Token` | 页面刷新后会重新获取 `/api/session` 的 csrf；脚本调用需先 GET session |
+| 403 `BAD_ORIGIN` | 跨站提交（Origin 与 Host 不一致） | 只用服务同源页面提交；不要从其它站点/代理脚本调用 |
+| 403 `HUMAN_CONFIRM_REQUIRED` | 请求缺 `confirm: "human-reviewed"` | 人在页面勾选「我已人工审阅」；脚本调用必须显式带该字段（属于人工确认，Agent 不得代劳） |
+| 403 `AGENT_NAME_REJECTED` | `by` 填了 Agent 名（claude/codex/pi…） | 填真实姓名（`ui-flow.config.json#agentNames` 可调黑名单） |
+| 400 `AUDIT_BLOCKERS` | audit 有 blocker 未填 waiver | 填豁免原因（≥8 字）或先 `reject` 交回 brief-to-variants |
+| 400 `AUDIT_CONTRACT` | `audit-report.json` 未通过契约 | 页面会显示契约失败；重新运行 `ui-audit-guidelines` |
+| 400 `REASON_TOO_SHORT` | reject 原因少于 8 字 | 写清楚原因（进入审计记录） |
+| 409 `ILLEGAL_TRANSITION` | 状态冲突（并发/重复审批；或当前不是 `ui_ready`） | 刷新页面看最新 state；需要时先 `ready` 或处理当前状态 |
+| 404 变体不存在 / feature 不存在 | 选错变体或尚未 `gate init` | 检查 gate.json 的 variants 列表 |
+| 预览图 401/403/415 | 图片请求缺少 token；路径穿越；非图片格式 | 页面会自动带 `?token=`；只允许 png/jpg/jpeg/webp 且必须位于 `specs/<f>/previews/` |
+| 打回后仍有 `api/` 文件 | reject 未勾选 `--purge` | 重新 reject 时勾选「同时清理 api/ 产物」，或手工删除已登记文件 |
+| 想给别的同事看 | 默认仅本机 | 不建议；如必须临时 `--host 0.0.0.0` 并当面交付 token，用完立刻关闭 |
+

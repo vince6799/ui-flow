@@ -12,6 +12,19 @@
 
 ---
 
+## 2.1.0 — 2025-01（M10：Server Web 页面 —— review UI + approve/reject）
+
+### 新增
+- `scripts/server.mjs`（零新增运行时依赖）：`ui-flow serve [--port 4173] [--host 127.0.0.1]`；默认仅监听本机；启动时 TTY 打印一次性会话 token；`web/` 单页前端（`index.html` · `app.js` · `styles.css`，无外部依赖）。
+- 页面能力：feature 列表（state/platforms/已批/blocker/待确认平台任务）· 详情（`brief.md` · `design-direction.md` · 变体四态截图并排与放大 · `audit-report` 摘要与 checks · `checklist.md`）· **人工审批面板**（approve：选变体/备注/blocker 需 waiver ≥8 字/勾选人工确认；reject：原因 ≥8 字/可选变体/`--purge` 清理/勾选人工确认）。
+- 共享实现：`scripts/lib/approve.mjs` 抽出 approve/reject 逻辑（含 audit 契约、blocker/waiver、人工确认 hook、purge 清理），CLI（`gate.mjs`）与 server 共用同一状态机；`gate.schema.json` 的 approval/rejection 新增可选 `source: "cli" | "web"`。
+- 防 Agent 自助审批：token（`X-Ui-Flow-Token` / Bearer / 预览 `?token=`）+ `X-CSRF-Token` + 同源 Origin + `confirm: "human-reviewed"` + AGENTS.md 硬规则第 7 条（Agent 不得读取 token 或调用审批 API）。
+- API：`GET /api/session` · `GET /api/features` · `GET /api/features/:feature` · `GET /previews/:feature/*` · `POST /api/features/:feature/approve` · `POST /api/features/:feature/reject`；状态码 401/403/400/404/409/415。
+- 并发：同一 feature 的审批写操作串行锁排队，冲突返回 409（`ILLEGAL_TRANSITION`），`history` 无重复。
+- 安装/CLI：bin 新增 `ui-flow-serve`；`ui-flow serve` 子命令；`init` 的 MANAGED 增加 `web/`。
+- 测试：`tests/server.test.mjs` 6 例（静态页零依赖、鉴权+预览穿越、防绕过与 CLI 字段一致、blocker waiver、reject+purge、并发串行化），总计 68 个用例。
+- 文档：`docs/server.md`（启动/页面/安全模型/API/与 CLI 等价/状态码）、README、getting-started（Web 审批）、troubleshooting（§10 门户排查）、CHANGELOG。
+
 ## 2.0.0 — 2025-01（M6：协议 v2.0 多平台基座；破坏性主版本）
 
 ### 决策门（已拍板，见 docs/PLAN.md M7）

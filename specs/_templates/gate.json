@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "feature": "{{feature}}",
+  "state": "draft",
+  "ui_approved": false,
+  "approved_variant": null,
+  "variants": [],
+  "approvals": [],
+  "rejections": [],
+  "api_integration": null,
+  "history": [
+    {
+      "at": "{{now}}",
+      "event": "init",
+      "from": "draft",
+      "to": "draft",
+      "actor_type": "agent"
+    }
+  ]
+}

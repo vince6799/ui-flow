@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ui-flow/brief-frontmatter.schema.json",
+  "title": "ui-flow brief.md frontmatter",
+  "description": "brief.md 的 YAML frontmatter。章节与 ASSUMPTION 标记规则见 specs/README.md，由 scripts/brief-lint.mjs 校验。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["brief_version", "feature", "status", "grill_rounds", "created", "updated"],
+  "properties": {
+    "brief_version": { "const": 1 },
+    "feature": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+    "status": {
+      "enum": ["draft", "grilling", "ready"],
+      "description": "draft=草稿先行；grilling=拷问中；ready=可交给 brief-to-variants"
+    },
+    "grill_rounds": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2,
+      "description": "已使用的拷问轮数，硬上限 2"
+    },
+    "created": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+    "updated": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+    "source_request": { "type": "string" }
+  }
+}

@@ -1,0 +1,19 @@
+# ui-flow CODEOWNERS —— 与 scripts/check-boundaries.mjs 的 R1/R3 配合：
+# 脚本负责“拦截”，CODEOWNERS 负责“谁有权放行”。请把下面的占位团队换成真实 GitHub 团队/账号。
+
+# ---------- 基础设施：任何变更需 UI 基础设施负责人审批 ----------
+/packages/ui/                  @your-org/ui-infra
+/design/tokens.css             @your-org/ui-infra
+/packages/ui/tiers.json        @your-org/ui-infra
+
+# ---------- 门禁与协议：变更即破坏性，需负责人 + 人工审批者复核 ----------
+/specs/_schemas/               @your-org/ui-infra
+/specs/README.md               @your-org/ui-infra
+/scripts/                      @your-org/ui-infra
+/skills/                       @your-org/ui-infra
+/.github/                      @your-org/ui-infra
+
+# ---------- 功能级门禁文件：审批/打回记录必须可见 ----------
+/specs/**/gate.json            @your-org/ui-infra @your-org/ui-approvers
+
+# ---------- 其余（业务功能代码）默认由功能负责人评审，不在此限制 ----------

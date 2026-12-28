@@ -1,0 +1,15 @@
+[
+  {
+    "id": "V1",
+    "title": "Baseline layout",
+    "path": "features/{{feature}}/ui/V1",
+    "four_states": {
+      "empty": "specs/{{feature}}/previews/V1-empty.png",
+      "loading": "specs/{{feature}}/previews/V1-loading.png",
+      "error": "specs/{{feature}}/previews/V1-error.png",
+      "success": "specs/{{feature}}/previews/V1-success.png"
+    },
+    "checklist_ref": "specs/{{feature}}/checklist.md",
+    "notes": ""
+  }
+]

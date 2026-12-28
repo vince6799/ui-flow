@@ -1,0 +1,141 @@
+# 故障排查手册（Troubleshooting）
+
+按「你看到的讯息」查找。所有 `gate.mjs` 错误都带 `[CODE]`，可直接搜索。
+
+---
+
+## 1. `gate.mjs` 错误码
+
+| 错误码 | 含义 | 处理 |
+|--------|------|------|
+| `ILLEGAL_TRANSITION` | 当前状态不允许该事件 | `gate.mjs status` 看状态；按 `draft → ui_ready → ui_approved → api_integrated` 顺序走 |
+| `HUMAN_REQUIRED` | approve / reject / reintegrate 必须人工执行 | 让人在终端运行；Agent 只能打印命令 |
+| `HUMAN_NAME_MISSING` | 没传 `--by <姓名>` | 补 `--by` |
+| `AGENT_NAME_REJECTED` | `--by` 命中 `agentNames` 黑名单 | 填真实姓名（配置：`ui-flow.config.json#agentNames`） |
+| 「必须由人工执行」 | 非 TTY 且没有 `UI_FLOW_HUMAN_CONFIRM=yes` | 本地终端交互执行；不建议在 CI 审批 |
+| `NO_VARIANTS` | `ready` 没给变体 | `--variants specs/<f>/variants.json` |
+| `INVALID_VARIANT` | 变体字段不合法（路径、缺四态） | 对照 `specs/_schemas/gate.schema.json#$defs/variant` |
+| `DUPLICATE_VARIANT` | 打回后复用了旧 ID | 新变体用 `V<next>` |
+| `VARIANT_NOT_FOUND` | approve 的 `--variant` 不存在 | 检查 `gate.mjs status` 的 variants 列表 |
+| `REASON_TOO_SHORT` | 打回 / 重集成原因 < 8 字 | 写清楚原因（进入审计记录） |
+| `HAS_CONFLICTS` | `api-integration.json.conflicts` 非空 | 这是预期保险：写 `conflicts.md`，由人工 `reject` |
+| `DOM_NOT_VERIFIED` | `dom_verified !== true` | 重新核对 `dom-lock.json` 的 testid |
+| `INVALID_INTEGRATION` | 集成清单不合法（files 路径、缺字段） | 对照 `$defs/apiIntegration`；`files` 必须是 `api/` 或 `features/<f>/api/` 下 |
+| `INVALID_GATE` | gate.json 不符合 Schema 或被手改 | 不要手改；用 CLI 重新走流程 |
+| `INVARIANT_*` | `ui_approved` / `state` / `api_integration` 不一致 | 同上，通常是手改导致 |
+| 退出码 3（assert-api-allowed） | 门禁阻断 | 先人工 approve |
+
+## 2. `brief-lint` 报错
+
+| 讯息 | 处理 |
+|------|------|
+| 缺少 YAML frontmatter | 文件开头加 `---` 块，参考 `specs/_templates/brief.md` |
+| 缺少章节 / 顺序不正确 | 七个 `## n.` 标题必须按序存在，含空的 §7 |
+| 章节没有有效内容 | §1–§3 不能只有注释或空 bullet |
+| 验收标准至少 1 条 | `- [ ] AC1: ...` |
+| Assumptions 格式错误 | 必须是 `- ASSUMPTION A1: <内容> — default: <默认> — confidence: high`，分隔符是 `—`（U+2014） |
+| 孤儿假设 A1 | §5 某行 `Source` 填 `A1`，或删除该假设 |
+| 引用了不存在的假设 A7 | 改为存在的编号或 `user` |
+| 包含未完成标记 | 删除 `TBD/TODO/???`；HTML 注释里的不算 |
+| `status=ready` 但 `grill_rounds` 超过上限 | frontmatter `grill_rounds` 改为 ≤ 2 |
+| brief.md 未通过 lint（`gate.mjs ready`） | 先修 brief；`status` 必须 `ready` |
+
+## 3. 扫描器报错
+
+### `scan-imports.mjs`
+- `裸导入被禁包 "antd"`：`features/` 下只能 `import ... from "@ui-flow/ui"`；需要 AntD 组件走 Tier 2 登记。
+- `深度导入，请改用包入口`：不要 `../../packages/ui/src/...`，用包入口。
+- CSS 的 `@import "antd/dist/reset.css"` 同样被拦；全局 reset 由 `TonicMount` 负责。
+
+### `check-tiers.mjs`
+- `未登记的 Tier 2/3 组件`：在 `packages/ui/tiers.json` 登记，Tier 2/3 需要 `reason`（≥10 字）、`tonic_version_checked`、`approved_by: human:<name>`、`approved_at`。
+- `陈旧记录`：登记的路径已不存在，删除该条。
+- `tier=2 但路径不在 src/antd/`：`path` 目录必须与 `tier` 一致。
+- `approved_by 不能是 Agent`：换成真实姓名。
+- `未设置 prefixCls`：AntD 适配器必须 `ConfigProvider prefixCls=...`，否则样式污染全局。
+- `缺少必填字段 "reason"`：Tier 1 条目不要写空的 `reason`，直接省略。
+
+### `check-boundaries.mjs`
+- `[R1]` 业务 UI 变更夹带基础设施：拆 PR；基础设施负责人可用 `--label ui-infra` 放行。
+- `[R2] 未审批即变更 api/`：`gate.mjs approve` 后再提交；`api/_*/**` 是豁免区（非功能代码）。
+- `[R3] tokens.css 缺少标签`：PR 加 `design-tokens` 标签，本地 `--allow-tokens`。
+- `[R2/R6] gate.json 非法`：审批者是 Agent 名 / history 不连续 → 手改无效，重新走 CLI。
+- `找不到 specs/<f>/gate.json`：`api/<f>/...` 路径里的 `<f>` 被当作 feature；非功能代码放到 `api/_shared/`。
+
+## 4. CI 失败
+
+| 现象 | 排查 |
+|------|------|
+| `Agent shims in sync` 失败 | 改了 `SKILL.md` 没同步：本地 `node scripts/sync-agents.mjs` 并提交 |
+| `Boundaries & API gate` 失败但本地通过 | 本地没带 PR 标签：`--label <name>`；或本地没 `git fetch origin/main`，`--base origin/main` 才是 CI 的比较基准 |
+| 预览评论没出现 | 检查 Actions 权限 `pull-requests: write`；PR 中没有 `specs/*/previews/*.png` 变更时不会评论 |
+| brief lint 在 PR 上红 | brief 仍是模板/草稿：要么完成 brief，要么 PR 标记为 draft 并接受红灯直到 brief ready |
+| `npm test` 在 CI 红 | Node 版本 < 20：workflow 固定 Node 22 |
+
+## 5. Worktree 问题
+
+| 现象 | 处理 |
+|------|------|
+| `worktree.sh` 报分支已存在 | `git worktree add <path> feature/<f>` 手动挂载；或删除旧分支 |
+| 合并时报 `specs/<f>/gate.json` 冲突 | 两个分支改了同一功能的 gate：以审批记录为准，保留两边 `history`，然后 `gate.mjs validate` 必须通过 |
+| worktree 内 `npm run check` 找不到 schema | 脚本按自身位置找 `specs/_schemas`，必须整套复制 `scripts/` 与 `specs/` |
+| 清理 | `git worktree remove <path>`；`git worktree prune` |
+
+---
+
+## 6. Tonic UI v3 版本适配
+
+所有 Tonic 相关代码只在 `packages/ui/src/tonic/`：
+
+| 文件 | 作用 | 升级时检查 |
+|------|------|-----------|
+| `provider.tsx` | `TonicMount`、`tonicTheme()`、`TONIC_UI_ADAPTER_VERSION` | Provider props、`cssReset` 签名、主题 token 键名 |
+| `index.ts` | 对业务暴露的 Tier 1 组件 | 组件是否改名/移除 |
+| `../tiers.json` | `tonic_version_checked` | 升级后把 Tier 2/3 条目的 `tonic_version_checked` 更新为新版本，重新评估是否能回迁 Tier 1 |
+
+升级步骤：
+1. 改 `packages/ui/package.json` peer 范围，安装新版本。
+2. 跑 `npm test`（静态）+ 业务仓库的组件测试。
+3. 更新 `TONIC_UI_ADAPTER_VERSION`、`tonic_version_checked`，在 PR 描述里列出 Tier 2/3 是否可回迁。
+4. PR 带 `ui-infra` 标签，CODEOWNERS 评审。
+
+Skill 不感知 Tonic API：`brief-to-variants` 只要求「Tier 1 组件从 `@ui-flow/ui` 导入」。
+
+---
+
+## 7. 降级审批 SOP（Tier 2 / Tier 3）
+
+```
+Agent 写 specs/<f>/needs-components.md 并停止
+        │
+        ▼
+基础设施负责人评估：Tonic UI v3 是否已提供？
+   ├─ 是 → 在 src/tonic/index.ts 导出，Tier 1，无需登记
+   └─ 否
+        ▼
+独立 PR：实现到 src/antd/<name>/（Tier 2，必须包在 AntdAdapter 内）
+              或 src/custom/<name>/（Tier 3，只用 tokens.css 变量）
+        ▼
+tiers.json 登记：id · name · tier · path · reason(≥10) · tonic_version_checked · approved_by: human:<name> · approved_at · replacement_plan
+        ▼
+node scripts/check-tiers.mjs 通过 → 导出到 index.ts → PR 带 ui-infra 标签 → CODEOWNERS 评审合并
+        ▼
+功能分支 rebase 后，brief-to-variants 从 @ui-flow/ui 使用该组件
+```
+
+禁止：
+- 在功能分支上直接新增 `packages/ui/src/antd|custom` 组件（R1 + R5 双重拦截）。
+- 用 Agent 名字作为 `approved_by`。
+- 为了绕过登记把 AntD 组件放进 `features/`（R4 拦截）。
+
+---
+
+## 8. Agent 无视「暂停等审批」怎么办
+
+四层兜底，任一层都能挡住：
+1. **Skill 层**：每个 `SKILL.md` 末尾 `<STOP>` 块 + 固定话术。
+2. **CLI 层**：`approve` / `reject` 需要 TTY 确认或 `UI_FLOW_HUMAN_CONFIRM=yes`；Agent 名黑名单。
+3. **状态机层**：`ui_approved` 与 `state` 不变量、`history` 重放，手改 `gate.json` 直接报 `INVALID_GATE`。
+4. **CI 层**：`check-boundaries.mjs` 对每个 `api/` 变更重新校验 gate；`sync-agents --check` 防止 Skill 被悄悄改掉。
+
+如果某个 Agent 仍然尝试自我审批，它会在第 2 层得到 `HUMAN_REQUIRED`；此时请把终端中的审批命令交给人工。

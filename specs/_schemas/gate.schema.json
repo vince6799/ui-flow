@@ -1,0 +1,164 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ui-flow/gate.schema.json",
+  "title": "ui-flow gate.json —— 功能级门禁状态文件",
+  "description": "每个功能目录 specs/<feature>/gate.json 一份。状态机规则见 specs/README.md；本 Schema 只约束数据形状，合法跃迁由 scripts/lib/state-machine.mjs 保证。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "feature",
+    "state",
+    "ui_approved",
+    "approved_variant",
+    "variants",
+    "approvals",
+    "rejections",
+    "api_integration",
+    "history"
+  ],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "feature": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "description": "功能 slug，必须与 specs/<feature> 目录名一致"
+    },
+    "state": {
+      "enum": ["draft", "ui_ready", "ui_approved", "api_integrated"],
+      "description": "draft → ui_ready → ui_approved → api_integrated；打回一律回到 draft"
+    },
+    "ui_approved": {
+      "type": "boolean",
+      "description": "不变量：ui_approved === true 当且仅当 state ∈ {ui_approved, api_integrated}"
+    },
+    "approved_variant": {
+      "type": ["string", "null"],
+      "description": "被人工审批通过的变体 ID；未审批或已打回时为 null"
+    },
+    "variants": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/variant" }
+    },
+    "approvals": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/approval" }
+    },
+    "rejections": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/rejection" }
+    },
+    "api_integration": {
+      "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/apiIntegration" }]
+    },
+    "history": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/historyEntry" }
+    }
+  },
+  "$defs": {
+    "variant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "path", "four_states", "checklist_ref"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^V[1-9][0-9]*$" },
+        "title": { "type": "string", "minLength": 2 },
+        "path": {
+          "type": "string",
+          "pattern": "^features/[a-z0-9][a-z0-9-]*/ui/V[1-9][0-9]*$",
+          "description": "变体代码目录，禁止落在 packages/ui 或 api/"
+        },
+        "four_states": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["empty", "loading", "error", "success"],
+          "description": "四态 Mock 截图，缺一不可",
+          "properties": {
+            "empty": { "$ref": "#/$defs/relPath" },
+            "loading": { "$ref": "#/$defs/relPath" },
+            "error": { "$ref": "#/$defs/relPath" },
+            "success": { "$ref": "#/$defs/relPath" }
+          }
+        },
+        "checklist_ref": { "$ref": "#/$defs/relPath" },
+        "notes": { "type": "string" }
+      }
+    },
+    "approval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "by", "role", "at", "variant_id", "checklist_ref"],
+      "description": "人工审批记录。role 必须为 human，by 禁止使用 Agent 名称。",
+      "properties": {
+        "id": { "type": "string", "pattern": "^AP-[0-9]{3,}$" },
+        "by": { "type": "string", "minLength": 2 },
+        "role": { "const": "human" },
+        "at": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T" },
+        "variant_id": { "type": "string", "pattern": "^V[1-9][0-9]*$" },
+        "checklist_ref": { "$ref": "#/$defs/relPath" },
+        "comment": { "type": "string" }
+      }
+    },
+    "rejection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "by", "role", "at", "reason", "reset"],
+      "description": "人工打回记录。reset 固定包含 ui_approved，表示审批已被撤回。",
+      "properties": {
+        "id": { "type": "string", "pattern": "^RJ-[0-9]{3,}$" },
+        "by": { "type": "string", "minLength": 2 },
+        "role": { "const": "human" },
+        "at": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T" },
+        "variant_id": { "type": ["string", "null"] },
+        "reason": { "type": "string", "minLength": 8 },
+        "reset": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "enum": ["ui_approved", "api_integration", "variants"] }
+        }
+      }
+    },
+    "apiIntegration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["openapi_ref", "dto_map_path", "dom_lock_path", "dom_verified", "conflicts", "files", "integrated_at"],
+      "description": "api-integrator 写入的集成清单。conflicts 必须为空才能进入 api_integrated；files 用于打回时清理脏产物。",
+      "properties": {
+        "openapi_ref": { "type": "string", "minLength": 3 },
+        "dto_map_path": { "$ref": "#/$defs/relPath" },
+        "dom_lock_path": { "$ref": "#/$defs/relPath" },
+        "dom_verified": { "const": true },
+        "conflicts": { "type": "array", "maxItems": 0, "items": { "type": "string" } },
+        "files": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^(features/[a-z0-9][a-z0-9-]*/)?api/"
+          }
+        },
+        "integrated_at": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T" }
+      }
+    },
+    "historyEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["at", "event", "from", "to", "actor_type"],
+      "properties": {
+        "at": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T" },
+        "event": { "enum": ["init", "ready", "approve", "reject", "integrate", "reintegrate"] },
+        "from": { "enum": ["draft", "ui_ready", "ui_approved", "api_integrated"] },
+        "to": { "enum": ["draft", "ui_ready", "ui_approved", "api_integrated"] },
+        "actor_type": { "enum": ["agent", "human"] },
+        "by": { "type": "string" },
+        "detail": { "type": "string" }
+      }
+    },
+    "relPath": {
+      "type": "string",
+      "pattern": "^(features|specs|api|packages|design)/",
+      "description": "仓库相对路径，不允许绝对路径或 .."
+    }
+  }
+}

@@ -1,0 +1,124 @@
+name: ui-gatekeeper
+
+# 门禁与静态检查（specs/README.md §4）：
+#   1. brief lint · gate 状态机校验 · 裸导入扫描 · 降级登记检查
+#   2. PR：目录边界 + API 门禁（ui_approved !== true 的 api/ 变更 → 失败）
+#   3. 跨 Agent 同步产物一致性（.claude/skills · .agents/skills · .cursor/rules · AGENTS.md）
+#   4. 单元测试 + 3 worktree 并发模拟
+#   5. 预览挂载：把 specs/*/previews/*.png 作为 artifact 并在 PR 评论索引
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ui-gatekeeper-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  gate:
+    name: Gate & static checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: brief · gate · imports · tiers
+        run: node scripts/ui-flow-check.mjs
+
+      - name: Collect PR labels
+        id: labels
+        if: github.event_name == 'pull_request'
+        run: |
+          set -e
+          flags=$(echo '${{ toJSON(github.event.pull_request.labels.*.name) }}' \
+            | node -e 'const l=JSON.parse(require("fs").readFileSync(0,"utf8"));process.stdout.write(l.map(x=>` --label ${x}`).join(""))')
+          echo "flags=$flags" >> "$GITHUB_OUTPUT"
+
+      - name: Boundaries & API gate (PR)
+        if: github.event_name == 'pull_request'
+        run: node scripts/ui-flow-check.mjs --skip brief,gate,imports,tiers --base origin/${{ github.base_ref }} ${{ steps.labels.outputs.flags }}
+
+      - name: Agent shims in sync
+        run: node scripts/sync-agents.mjs --check
+
+      - name: Unit tests + worktree concurrency simulation
+        run: npm test
+
+  preview:
+    name: Mount PR previews
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Index changed previews & gates
+        id: idx
+        run: |
+          set -e
+          git diff --name-only --diff-filter=ACMR origin/${{ github.base_ref }}...HEAD \
+            -- 'specs/*/previews/*.png' 'specs/*/gate.json' > changed.txt || true
+          {
+            echo "count=$(wc -l < changed.txt | tr -d ' ')"
+            echo "files<<EOF"
+            cat changed.txt
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        if: steps.idx.outputs.count != '0'
+        with:
+          name: ui-previews
+          path: |
+            specs/*/previews/*.png
+            specs/*/gate.json
+            specs/*/checklist.md
+          retention-days: 14
+
+      - name: Sticky PR comment
+        if: steps.idx.outputs.count != '0'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const files = `${{ steps.idx.outputs.files }}`.split("\n").filter(Boolean);
+            const byFeature = {};
+            for (const f of files) {
+              const m = f.match(/^specs\/([^/]+)\/(.+)$/);
+              if (!m) continue;
+              (byFeature[m[1]] ??= []).push(m[2]);
+            }
+            const body = [
+              "## 🔒 ui-flow 门禁预览",
+              "",
+              ...Object.entries(byFeature).flatMap(([feature, list]) => [
+                `### \`${feature}\``,
+                ...list.map((f) => `- \`specs/${feature}/${f}\``),
+                "",
+              ]),
+              "截图已上传为 artifact `ui-previews`（保留 14 天）。",
+              "审批请由**人工**在本地执行：`node scripts/gate.mjs approve --feature <feature> --by <姓名> --variant V<n>`",
+              "<sub>ui-gatekeeper workflow · 由 CI 自动维护，勿手改</sub>",
+            ].join("\n");
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner, repo: context.repo.repo, issue_number: context.issue.number,
+            });
+            const marker = "<sub>ui-gatekeeper workflow";
+            const prev = comments.find((c) => c.body.includes(marker));
+            if (prev) {
+              await github.rest.issues.updateComment({ owner: context.repo.owner, repo: context.repo.repo, comment_id: prev.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner: context.repo.owner, repo: context.repo.repo, issue_number: context.issue.number, body });
+            }

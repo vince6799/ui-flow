@@ -1,0 +1,16 @@
+{
+  "uiPackageDir": "packages/ui",
+  "uiPackageName": "@ui-flow/ui",
+  "featuresDir": "features",
+  "specsDir": "specs",
+  "apiDirs": ["api", "features/*/api"],
+  "apiExempt": ["api/_*", "features/_*"],
+  "tokensFile": "design/tokens.css",
+  "protectedPaths": ["packages/ui/**", "design/tokens.css"],
+  "bannedImports": ["antd", "@ant-design/*", "tonic-ui", "@tonic-ui/*", "@ant-design/cssinjs"],
+  "agentNames": ["agent", "assistant", "bot", "ai", "claude", "codex", "cursor", "copilot", "pi", "glm", "gpt", "llm"],
+  "labels": {
+    "allowTokens": "design-tokens",
+    "allowUiInfra": "ui-infra"
+  }
+}

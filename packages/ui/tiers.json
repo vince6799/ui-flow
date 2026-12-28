@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "components": [
+    {
+      "id": "tonic-provider",
+      "name": "TonicMount",
+      "tier": 1,
+      "path": "packages/ui/src/tonic/provider.tsx",
+      "replacement_plan": "Tonic UI v3 适配唯一收口点；升级版本只需改此文件"
+    },
+    {
+      "id": "antd-adapter",
+      "name": "AntdAdapter",
+      "tier": 2,
+      "path": "packages/ui/src/antd/provider.tsx",
+      "reason": "Tonic UI v3 不含虚拟滚动表格与级联选择器，业务确需 AntD 的这两个组件，通过前缀隔离适配器引入",
+      "tonic_version_checked": "3.0.0",
+      "approved_by": "human:vince_ding",
+      "approved_at": "2025-01-01",
+      "replacement_plan": "Tonic UI 提供同等能力后回迁 Tier 1"
+    },
+    {
+      "id": "data-table",
+      "name": "DataTable",
+      "tier": 2,
+      "path": "packages/ui/src/antd/data-table/",
+      "reason": "Tonic UI v3 表格不支持虚拟滚动，万行场景滚动掉帧；经适配器隔离 AntD Table",
+      "tonic_version_checked": "3.0.0",
+      "approved_by": "human:vince_ding",
+      "approved_at": "2025-01-01",
+      "replacement_plan": "Tonic UI 提供虚拟表格后回迁 Tier 1"
+    },
+    {
+      "id": "empty-state",
+      "name": "EmptyState",
+      "tier": 3,
+      "path": "packages/ui/src/custom/empty-state/",
+      "reason": "Tonic UI v3 没有带操作按钮的空态组件；自建以统一四态中的 empty 态样式",
+      "tonic_version_checked": "3.0.0",
+      "approved_by": "human:vince_ding",
+      "approved_at": "2025-01-01",
+      "replacement_plan": "持续观察 Tonic UI v3 是否提供 EmptyState"
+    }
+  ]
+}

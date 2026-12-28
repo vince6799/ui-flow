@@ -1,0 +1,25 @@
+{
+  "name": "ui-flow",
+  "version": "1.0.0",
+  "description": "Agent UI workflow toolkit: brief -> variants -> human gate -> API integration. Skills, gate state machine, component isolation and CI guardrails.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "check": "node scripts/ui-flow-check.mjs",
+    "check:boundaries": "node scripts/check-boundaries.mjs",
+    "check:imports": "node scripts/scan-imports.mjs",
+    "check:tiers": "node scripts/check-tiers.mjs",
+    "gate": "node scripts/gate.mjs",
+    "brief": "node scripts/brief-lint.mjs",
+    "sync:agents": "node scripts/sync-agents.mjs",
+    "worktree": "bash scripts/worktree.sh"
+  },
+  "bin": {
+    "ui-flow-gate": "./scripts/gate.mjs"
+  }
+}

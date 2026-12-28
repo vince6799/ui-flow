@@ -12,9 +12,12 @@ api-integrator ◀── api_integrated ◀── ui_approved ◀──── ui
 
 ## 5 分钟上手
 
+> **这是一个 UI 开发 workflow：必须先在使用 UI 开发的仓库（业务仓库）里执行 `init` 初始化它。**
+> 初始化前 `gate.mjs` 与 `ui-flow-check.mjs` 会拒绝运行并提示初始化命令；工具包仓库只用于开发工作流本身，不能代替 UI 开发仓库。
+
 ```bash
-# 方式 A：在业务仓库中一键激活（推荐）—— 安装工具包 + 生成 Claude Code / Pi / Codex / Cursor 入口 + 校验无分叉
-cd /path/to/your-app
+# 方式 A：在 UI 开发仓库中初始化 + 激活（推荐）—— 安装工具包 + 生成 Claude Code / Pi / Codex / Cursor 入口 + 校验无分叉
+cd /path/to/your-ui-repo
 npx github:vince6799/ui-flow init                 # 或本地克隆后：node /path/to/ui-flow/scripts/init.mjs --target .
 npx github:vince6799/ui-flow init --status        # 查看安装与入口状态
 

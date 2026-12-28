@@ -1,9 +1,11 @@
 // 配置加载：默认值 + 仓库根目录的 ui-flow.config.json。
 
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
 export const DEFAULT_CONFIG = Object.freeze({
+  configFile: "ui-flow.config.json",
   uiPackageDir: "packages/ui",
   uiPackageName: "@ui-flow/ui",
   featuresDir: "features",
@@ -30,6 +32,14 @@ export async function loadConfig(root) {
     throw new Error(`ui-flow.config.json 解析失败：${e.message}`);
   }
 }
+
+/** 目标仓库是否已由 `ui-flow init` 初始化（ui-flow.config.json 存在）。 */
+export function isInitialized(root) {
+  return existsSync(path.join(root, "ui-flow.config.json"));
+}
+
+export const INIT_HINT =
+  "本仓库尚未初始化 ui-flow。这是一个 UI 开发 workflow，必须先在使用 UI 开发的仓库执行：\n    npx github:vince6799/ui-flow init\n  （或已克隆工具包时：node <path-to-ui-flow>/scripts/init.mjs --target .）";
 
 function mergeConfig(base, over) {
   const out = structuredClone(base);

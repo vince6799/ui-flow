@@ -73,7 +73,8 @@ if (args.status || sub === "status") {
 }
 
 const isSelf = target === TOOLKIT;
-const syncOnly = sub === "sync" || isSelf;
+const isToolkitTarget = !!(await stat(path.join(target, ".uiflow-toolkit")).catch(() => null));
+const syncOnly = sub === "sync" || isSelf || isToolkitTarget;
 const isInstalled = !!(await stat(path.join(target, "ui-flow.config.json")).catch(() => null));
 if (!syncOnly && isInstalled && !args.yes && process.stdin.isTTY && !args.force) {
   const rl = (await import("node:readline")).createInterface({ input: process.stdin, output: process.stdout });
@@ -95,8 +96,12 @@ if (!syncOnly) {
   if (r.kept.length) console.log(`  保留（目标已有，--force 可覆盖）：${r.kept.join(" · ")}`);
   const extra = await extraSkills(TOOLKIT, target);
   if (extra.length) console.log(`! 目标 skills/ 含非工具包 skill：${extra.join(", ")}（保留，请确保它们也在 AGENTS.md 索引内）`);
+} else if (isSelf || isToolkitTarget) {
+  console.log("ℹ 这是 ui-flow 工作流工具包仓库（.uiflow-toolkit），不是 UI 开发仓库，不在此安装。");
+  console.log("  UI 开发请在该 UI 开发仓库中执行：npx github:vince6799/ui-flow init");
+  console.log("  本次仅同步工具包自身的 Agent 入口（开发工作流用）。");
 } else {
-  console.log(`ℹ ${isSelf ? "当前目录就是 ui-flow 工具包" : "sync 模式"}：跳过安装，只同步入口`);
+  console.log("ℹ sync 模式：跳过安装，只同步入口");
 }
 
 // 4. 生成入口 + 校验

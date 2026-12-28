@@ -9,10 +9,11 @@ import { checkToolkitScope } from "./check-scope.mjs";
 import { checkTiers } from "./check-tiers.mjs";
 import { scanImports } from "./scan-imports.mjs";
 import { lintBrief } from "./lib/brief.mjs";
-import { loadConfig } from "./lib/config.mjs";
+import { INIT_HINT, isInitialized, loadConfig } from "./lib/config.mjs";
 import { parseArgs } from "./lib/cli.mjs";
 import { isFile, resolveRoot } from "./lib/paths.mjs";
 import { assertGateShape, replayHistory } from "./lib/state-machine.mjs";
+import { isToolkitRepo } from "./check-scope.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 const root = resolveRoot(args.root);
@@ -73,6 +74,12 @@ await step("imports", async () => scanImports(root, cfg));
 await step("tiers", async () => {
   const r = await checkTiers(root, cfg);
   return { ...r, summary: `Tier1=${r.tiers[1]} Tier2=${r.tiers[2]} Tier3=${r.tiers[3]}` };
+});
+
+await step("init", async () => {
+  if (isToolkitRepo(root)) return { ok: true, summary: "工具包仓库（方式 B：只开发工作流）", violations: [] };
+  if (!isInitialized(root)) return { ok: false, summary: "未初始化", violations: [INIT_HINT] };
+  return { ok: true, summary: "已初始化（ui-flow.config.json）", violations: [] };
 });
 
 await step("scope", async () => checkToolkitScope(root));

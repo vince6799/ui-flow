@@ -8,8 +8,10 @@
 
 ### 1.1 一键激活（推荐）
 
+ui-flow 是 **UI 开发 workflow**，必须先在**执行 UI 开发的仓库**中初始化它（工具包仓库不是 UI 开发仓库，不需要也不应该在工具包仓库里初始化）。未初始化时 `gate.mjs`、`ui-flow-check.mjs` 会拒绝运行并打印初始化命令。
+
 ```bash
-cd /path/to/your-app                      # 目标仓库（git 子目录会自动提升到仓库根）
+cd /path/to/your-ui-repo                  # 执行 UI 开发的仓库根目录（git 子目录会自动提升到仓库根）
 npx github:vince6799/ui-flow init          # 安装 + 生成 Claude Code / Pi / Codex / Cursor 入口 + 校验
 npx github:vince6799/ui-flow init --status # 查看状态
 ```

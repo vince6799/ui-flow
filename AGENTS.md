@@ -16,6 +16,7 @@
 
 ## 任何 Agent 都必须遵守的硬规则
 
+0. 本仓库（执行 UI 开发的仓库）必须已通过 `npx github:vince6799/ui-flow init` 初始化（`ui-flow.config.json` 与 `skills/` 存在）。未初始化时不要执行任何 ui-flow Skill，先把初始化命令打印给用户。
 1. `features/**` 只能从 `@ui-flow/ui` 导入 UI 组件，禁止直接导入 `antd`、`@ant-design/*`、`@tonic-ui/*`。
 2. 在 `specs/<feature>/gate.json` 的 `ui_approved` 为 `true` 之前，**不得**创建或修改任何 `api/` 目录下的文件。
 3. 永远不要自己执行 `node scripts/gate.mjs approve|reject|reintegrate`；把命令打印给人工执行。

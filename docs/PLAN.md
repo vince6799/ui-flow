@@ -17,6 +17,7 @@
   - 【v1.1】新增两份输出契约：`design-direction.md`（调子）与 `audit-report.json`（审计），由 `scripts/skill-output-check.mjs` 校验；`approve` 前要求 audit `blocker_count === 0`（或人工 `--waive-audit`），`ready` 前要求 `design-direction.md` 通过契约。
 - **组件隔离底座**：`packages/ui` 的 Tonic UI v3 挂载、AntD 隔离适配器、Tonic 风格自建模板与静态扫描规则（Tier 1 → 2 → 3 规则不变；design-director 只能引用 Tier 1 或 `tiers.json` 已登记层级）。
 - **CI/Git 护栏**：`.github/workflows/ui-gatekeeper.yml`、目录越界检测、防裸导入脚本、Worktree 协作规范。
+- **初始化前置（UI 开发仓库）**：ui-flow 是 UI 开发 workflow，须在使用 UI 开发的业务仓库执行 `npx github:vince6799/ui-flow init` 初始化；`gate.mjs` 与 `ui-flow-check.mjs` 在未初始化仓库中直接拒绝运行并打印初始化命令；工具包仓库（`.uiflow-toolkit`）不是 UI 开发仓库。
 - **仓库边界（方式 B）**：工具包仓库（带 `.uiflow-toolkit` 标记）**只允许开发 ui-flow 工作流本身**——`skills/` `scripts/` `specs/_schemas` `specs/_templates` `specs/README.md` `packages/ui/` `design/` `docs/` `tests/` 与根文件；禁止提交业务 `features/`、`api/`、业务 `specs/<feature>/`（brief / gate.json / previews）。由 `scripts/check-scope.mjs`（`ui-flow-check` 的 `scope` 步骤）在 CI 强制；`init` 不向业务仓库复制该标记。业务 UI 用方式 A 在业务仓库开发。
   - 【v1.1】多 Agent 入口与源文件一致性/防分叉检查（`sync-agents.mjs --check` 扩展：仓库内不得存在 `skills/` 之外的 `SKILL.md` 副本、入口必须解析到同一字节）。
 - 【v2.0】**平台轴**：brief 声明 `platforms`（`web` · `macos` · `windows` · `linux` · `android` · `ios` 的子集）；变体、四态截图、审计、审批、视图锁全部带平台维度；`ui_approved` 只在 **brief 声明的全部平台** 都被人工审批后才为 `true`。

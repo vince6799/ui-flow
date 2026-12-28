@@ -15,7 +15,7 @@ import path from "node:path";
 import readline from "node:readline";
 import { fail, ok, parseArgs, usage, warn } from "./lib/cli.mjs";
 import { lintBrief } from "./lib/brief.mjs";
-import { loadConfig } from "./lib/config.mjs";
+import { INIT_HINT, isInitialized, loadConfig } from "./lib/config.mjs";
 import { isDir, isFile, nowIso, rel, resolveRoot, today } from "./lib/paths.mjs";
 import { GateError, assertGateShape, createGate, isApiAllowed, nowIso as isoNow, replayHistory, transition } from "./lib/state-machine.mjs";
 
@@ -40,6 +40,8 @@ if (!cmd) usage(USAGE);
 
 const root = resolveRoot(args.root);
 const cfg = await loadConfig(root);
+// UI 开发 workflow 必须先在使用 UI 开发的仓库中初始化（ui-flow init）
+if (!isInitialized(root)) fail(INIT_HINT);
 const feature = args.feature;
 const SLUG = /^[a-z0-9][a-z0-9-]*$/;
 

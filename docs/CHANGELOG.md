@@ -19,6 +19,7 @@
 - Skills：`design-director`（定调子，反 AI 模板腔）、`ui-audit-guidelines`（门禁前审计，只出报告不改 DOM），含 `references/`。
 - `scripts/lib/agents.mjs`：入口生成/校验重构为模块；新增分叉检测（`skills/` 之外的 `SKILL.md`、陈旧入口）；软链接校验改为真正比对 `readlink` 目标（旧版因 EISDIR 从未实际比对）；`--copy` 改为整目录副本以保留 `references/`。
 - `docs/PLAN.md`：v1.1 增量计划与进度清单。
+- 初始化前置：`gate.mjs` 与 `ui-flow-check.mjs` 在未初始化的 UI 开发仓库中拒绝运行并提示 `npx github:vince6799/ui-flow init`；`AGENTS.md` 硬规则第 0 条与 `CLAUDE.md` 模板要求「先初始化再执行 Skill」；工具包仓库不视为 UI 开发仓库。
 - 工具包仓库边界：`.uiflow-toolkit` 标记 + `scripts/check-scope.mjs`（`ui-flow-check` 的 `scope` 步骤，CI 强制）——本仓库只允许工作流相关内容，拦截 `features/` `api/` 业务 `specs/<feature>/`；`init` 不复制该标记。
 
 ### 待完成（见 docs/PLAN.md §5）

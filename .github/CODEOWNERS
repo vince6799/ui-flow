@@ -11,6 +11,7 @@
 /packages/ui/tiers.json        @your-org/ui-infra
 
 # ---------- 门禁与协议：变更即破坏性，需负责人 + 人工审批者复核 ----------
+/docs/adr/                     @your-org/ui-infra
 /specs/_schemas/               @your-org/ui-infra
 /specs/README.md               @your-org/ui-infra
 /scripts/                      @your-org/ui-infra

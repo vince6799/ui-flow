@@ -5,7 +5,8 @@
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { checkBoundaries, gitChangedFiles } from "./check-boundaries.mjs";
-import { checkToolkitScope } from "./check-scope.mjs";
+import { checkToolkitScope, isToolkitRepo } from "./check-scope.mjs";
+import { ADR_DIR, checkAdrCoverage, validateAdrDir } from "./lib/adr.mjs";
 import { checkAuditReportFile, checkDesignDirectionFile } from "./lib/contracts.mjs";
 import { checkTokens } from "./gen-tokens.mjs";
 import { PLATFORMS } from "./lib/platforms.mjs";
@@ -16,13 +17,21 @@ import { INIT_HINT, isInitialized, loadConfig } from "./lib/config.mjs";
 import { parseArgs } from "./lib/cli.mjs";
 import { isFile, resolveRoot } from "./lib/paths.mjs";
 import { assertGateShape, replayHistory } from "./lib/state-machine.mjs";
-import { isToolkitRepo } from "./check-scope.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 const root = resolveRoot(args.root);
 const cfg = await loadConfig(root);
 const skip = new Set(String(args.skip ?? "").split(",").filter(Boolean));
 const results = [];
+
+let changedFiles = null;
+if (args.changed) {
+  if (!isFile(args.changed)) fail(`--changed 文件不存在：${args.changed}`, 2);
+  changedFiles = (await readFile(args.changed, "utf8")).split("\n").map((l) => l.trim()).filter(Boolean);
+} else if (args.base) {
+  changedFiles = gitChangedFiles(root, args.base);
+}
+const labels = [].concat(args.label ?? []);
 
 async function step(name, fn) {
   if (skip.has(name)) return;
@@ -157,21 +166,29 @@ await step("outputs", async () => {
   return { ok: violations.length === 0, summary: `${n} 份输出`, violations };
 });
 
-await step("boundaries", async () => {
-  let files = null;
-  if (args.changed) {
-    if (!isFile(args.changed)) throw new Error(`--changed 文件不存在：${args.changed}`);
-    files = (await readFile(args.changed, "utf8")).split("\n").map((l) => l.trim()).filter(Boolean);
-  } else if (args.base) {
-    files = gitChangedFiles(root, args.base);
+// ADR 校验（M11）：工具包仓库或已启用 docs/adr 的仓库生效；受保护路径变更需带 ADR 或 adr-not-needed 标签
+await step("adr", async () => {
+  const enabled = isToolkitRepo(root) || isFile(path.join(root, ADR_DIR, "README.md"));
+  if (!enabled) return { ok: true, skipped: true, summary: "未启用 docs/adr，跳过", violations: [] };
+  const dirRes = await validateAdrDir(root, { adrDir: ADR_DIR, cfg });
+  const violations = [...dirRes.errors];
+  let coverageNote = "";
+  if (changedFiles) {
+    const cov = checkAdrCoverage(changedFiles, { labels, adrDir: ADR_DIR });
+    violations.push(...cov.violations);
+    if (cov.protectedHits.length) coverageNote = cov.waived ? `，受保护 ${cov.protectedHits.length} 处（adr-not-needed 放行）` : cov.adrChanged?.length ? `，受保护 ${cov.protectedHits.length} 处已被 ADR 覆盖` : "";
   }
-  if (!files) return { ok: true, skipped: true, summary: "未提供 --base/--changed，跳过", violations: [] };
-  const r = await checkBoundaries(root, cfg, files, {
-    labels: [].concat(args.label ?? []),
+  return { ok: violations.length === 0, summary: `${dirRes.adrs.length} 篇 ADR${coverageNote}`, violations };
+});
+
+await step("boundaries", async () => {
+  if (!changedFiles) return { ok: true, skipped: true, summary: "未提供 --base/--changed，跳过", violations: [] };
+  const r = await checkBoundaries(root, cfg, changedFiles, {
+    labels,
     allowTokens: !!args.allowTokens,
     allowUiInfra: !!args.allowUiInfra,
   });
-  return { ...r, summary: `${files.length} 个变更文件` };
+  return { ...r, summary: `${changedFiles.length} 个变更文件` };
 });
 
 let failed = 0;

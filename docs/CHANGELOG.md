@@ -12,6 +12,18 @@
 
 ---
 
+## 2.3.0 — 2025-01（M11：ADR 决策记录体系 —— 全程遵循 ADR）
+
+### 新增
+- `docs/adr/`：`_template.md`（frontmatter：adr/title/status/date/deciders/supersedes/superseded_by/related/retrospective；正文 7 章节：背景与问题、约束、候选方案 ≥2 含被拒原因、决策、后果、迁移与兼容、回滚）· `README.md`（SOP + 何时必须写 ADR 的速查表 + 状态流转图 + 自动索引标记段）。
+- 回填历史 ADR `0001`–`0008`（retrospective）：状态机与边界、三级隔离、全局安装与平台待办任务、协议 v2.0 与 D1–D4、令牌单一来源、输出契约与 waiver、Server Web 门户安全模型、工具包仓库边界与 ADR 制度本身。
+- `scripts/lib/adr.mjs` + `scripts/check-adr.mjs`（bin `ui-flow-adr`? / npm `check:adr`）：命名 `NNNN-<slug>.md` 连续不重复、frontmatter 必填与 status/date、accepted 的 deciders 非 Agent、候选方案 ≥2 与被拒原因、superseded 双向链、索引一致性；`--sync-index` 生成索引；`--changed/--base/--label` 检查受保护/架构路径变更必须附带 ADR（或 `adr-not-needed` 放行）。
+- `ui-flow-check` 新增 **`adr` 步骤**（工具包仓库或已启用 `docs/adr` 的仓库生效；业务仓库无 `docs/adr` 自动跳过）。
+- `AGENTS.md` 硬规则第 8 条：架构性变更先写 ADR（Proposed → 人工 Accepted），Agent 不得自评 Accepted；`CLAUDE.md`、安装生成的 `CLAUDE.md` 同步。
+- `.github/pull_request_template.md`（ADR 勾选与链接 / adr-not-needed 豁免理由）；`CODEOWNERS` 覆盖 `/docs/adr/`。
+- 测试：`tests/adr.test.mjs` 7 例（本仓库回填、格式/编号、候选方案与 Agent 限制、替代链、索引一致性、受保护路径覆盖 + 标签放行、`ui-flow-check` 集成），总计 81 个用例。
+- 文档：README ADR 章节与命令、troubleshooting §12（10 条 ADR 排查）。
+
 ## 2.2.0 — 2025-01（M7–M9：平台隔离底座 · Skill/CI 多平台化 · 并发一致性）
 
 ### M7 平台隔离底座

@@ -34,7 +34,7 @@ export const CLAUDE_MD = `@AGENTS.md
 
 本仓库已通过 \`ui-flow init\` 初始化（UI 开发 workflow）。**先确认 \`ui-flow.config.json\` 与 \`skills/\` 存在**；若不存在，请在本仓库（执行 UI 开发的仓库）运行：\n\n\`\`\`bash\nnpx github:vince6799/ui-flow init\n\`\`\`
 
-改动前先读 \`specs/README.md\`；修改 \`skills/*/SKILL.md\` 后必须运行 \`node scripts/sync-agents.mjs\`；提交前 \`node scripts/ui-flow-check.mjs\`。
+改动前先读 \`specs/README.md\`；架构性变更先写 ADR（\`docs/adr/README.md\`，业务仓库参考 \`docs/ui-flow/adr/README.md\`）；修改 \`skills/*/SKILL.md\` 后必须运行 \`node scripts/sync-agents.mjs\`；提交前 \`node scripts/ui-flow-check.mjs\`。
 `;
 
 const SKIP = /(^|\/)(node_modules|\.git|\.DS_Store)(\/|$)/;

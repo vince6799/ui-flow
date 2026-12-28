@@ -56,7 +56,7 @@ node scripts/gate.mjs init --feature my-feature
 | `.github/CODEOWNERS` | 基础设施与 gate.json 的评审归属 | M3 |
 | `.claude/skills/` `.agents/skills/` `.cursor/rules/` `AGENTS.md` | 由 `sync-agents.mjs` 生成的跨 Agent 加载产物 | M4 |
 | `tests/` | `node --test`，零依赖 | M4 |
-| `docs/` · `web/` | 接入指南 · 故障排查 · CHANGELOG · Server Web 门户单页（`ui-flow serve`，M10） | M5 |
+| `docs/` · `web/` | 接入指南 · 故障排查 · CHANGELOG · ADR（`docs/adr/`，M11）· Server Web 门户单页（`ui-flow serve`，M10） | M5 |
 
 ## 四个 Skill
 
@@ -96,6 +96,7 @@ node scripts/check-boundaries.mjs --base main [--label design-tokens]
 node scripts/check-scope.mjs                     # 工具包仓库范围检查（业务仓库自动跳过）
 node scripts/skill-output-check.mjs design-direction --feature <f>   # design-direction 契约
 node scripts/skill-output-check.mjs audit-report --feature <f>       # audit-report 契约（联动 forbidden:n）
+node scripts/check-adr.mjs                                          # ADR 校验（+ --sync-index / --changed）
 ui-flow serve [--port 4173]                                          # Server Web 门户（review UI + approve/reject；默认 127.0.0.1）
 node scripts/gen-tokens.mjs [--check]                               # design/tokens.json → tokens.css + 各平台产物
 node scripts/migrate-v2.mjs [--dry-run]                              # v1 → v2 迁移（platforms / ui/<platform> / view_locks）
@@ -105,6 +106,18 @@ node scripts/ui-flow-check.mjs [--base main] [--skip gate,...]
 node scripts/sync-agents.mjs [--check|--copy]
 npm test
 ```
+
+## ADR（整个开发过程遵循)
+
+架构性变更（协议/Schema、状态机、门禁与边界规则、Tier 规则、平台栈、令牌、Skill 契约、CI 架构、门户安全模型）**必须先写 ADR**：`docs/adr/NNNN-<slug>.md`（模板 `_template.md`，索引 `README.md`），状态 `Proposed → 人工评审 Accepted → 实现`；被替代的 ADR 用 `supersedes`/`superseded_by` 双向引用；Agent 只能起草 Proposed，不得自评 Accepted。
+
+```bash
+node scripts/check-adr.mjs                    # 校验全部 ADR、索引与替代链
+node scripts/check-adr.mjs --sync-index       # 同步 docs/adr/README.md 索引
+node scripts/check-adr.mjs --changed <file> [--label adr-not-needed]   # 受保护路径变更需附 ADR 或 adr-not-needed 标签
+```
+
+详见 `docs/adr/README.md`（SOP、何时必须写 ADR 速查表、状态流转图）。历史决策回填 ADR `0001`–`0008`。
 
 ## 文档
 

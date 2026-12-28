@@ -7,3 +7,4 @@
 业务 UI 请用方式 A：在业务仓库中 `npx github:vince6799/ui-flow init` 后按工作流开发。
 
 改动前先读 `specs/README.md`；修改 `skills/*/SKILL.md` 后运行 `node scripts/sync-agents.mjs`；提交前 `npm run check && npm test`。
+架构性变更遵循 ADR（先写 docs/adr/NNNN-*.md 的 Proposed，人工评审 Accepted 后再实现）；提交前 `node scripts/check-adr.mjs`。

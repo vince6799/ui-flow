@@ -3,7 +3,7 @@
 > v1.0.0 已交付（见 `docs/CHANGELOG.md`）。本版为 **v1.1 增量**：新增审美与审计两个 Skill、多 Agent 入口防分叉、一键 `init`，对应任务与验收标准以【v1.1】标注。
 > **v2.0 多平台扩展（M6–M9）仅规划、未实施**：在 web 之上增加 desktop（macOS / Windows / Linux）与 mobile（Android / iOS）UI 流程支持，以【v2.0】标注。设计原则不变：同一套 brief → design-direction → 变体 → 审计 → 人工门禁 → API 接入，同一套门禁状态机与 Tier 1→2→3 隔离规则，只是增加「平台轴」。
 > **v2.1 交互门户（M10）已交付**：Server Web 页面（review UI 与 approve/reject）。
-> **v2.2 决策记录（M11）仅规划**：**整个开发过程必须遵循 ADR（Architecture Decision Record）**——架构性变更「决策先行」（Proposed → 评审 → Accepted → 实现），并纳入 CI 校验；以【v2.2】标注。
+> **v2.2 决策记录（M11）已交付**：**整个开发过程遵循 ADR**（`docs/adr/`、Proposed → 人工评审 Accepted → 实现、`check-adr` + CI `adr` 步骤、回填 0001–0008）。
 > 路径约定：Plan 中的 `.skills/` 即仓库单一事实源 `skills/<name>/SKILL.md`；`.claude/skills`、`.agents/skills`、`.cursor/rules`、`AGENTS.md` 均为薄引用（见 §2 M4）。
 
 本计划只规划**工作流引擎、Skills 规范、门禁协议与自动化校验**的开发与迭代（不包含业务功能页面开发），目标是交付一套可复用、可测试、可支持多人并发的 Agent UI 工作流包。
@@ -121,16 +121,16 @@
 - [x] **文档**：`docs/ui-flow/server.md`（启动、端口、token、局域网共享 `--host` 的风险提示与禁用场景）；README 命令表；getting-started 增加「Web 审批」与「CLI 审批」等价的流程；troubleshooting（token 失效、端口占用、写入被拒、403/400）；CHANGELOG。
 
 
-### 【v2.2 仅规划】M11：ADR 决策记录体系 —— 整个开发过程遵循 ADR（Day 26–27）
-- [ ] **ADR 目录与模板**：`docs/adr/` —— `_template.md`（frontmatter：`adr` 编号、`title`、`status: proposed|accepted|rejected|superseded|deprecated`、`date`、`deciders`、`supersedes`/`superseded_by`、`related`（PLAN milestone / specs 章节 / PR）；正文：背景与问题、约束、候选方案（≥2，含被拒方案及原因）、决策、后果（正面/负面/风险）、迁移与兼容、回滚方式）。
-- [ ] **ADR 索引**：`docs/adr/README.md` 自动或手工维护编号、标题、状态、日期、关联里程碑；CI 校验索引与文件一致。
-- [ ] **必须写 ADR 的变更范围（全开发过程）**：协议与 Schema（`brief_version` / `gate.schema_version` / `tiers.json` / frontmatter）；状态机跃迁；门禁与目录边界规则 R1–R9；组件三级 Tier 与隔离策略；平台启用/待办任务与全局安装机制；令牌（`tokens.json`）单一来源与生成器；Skill 输入输出契约与接入关系；CI 工作流与检查架构；Server Web 门户及审批安全模型；或任何「难以回退 / 跨模块」的决定。—— 写 ADR 是**实现的前置**：Proposed ADR 评审通过后转 Accepted 才写代码。
-- [ ] **回填历史 ADR（已交付部分）**：为已落地决策补建 ADR 并标注 retrospective —— 建议条目：`0001` 门禁状态机与目录边界；`0002` 组件三级隔离（Tonic → AntD 适配器 → 自建）；`0003` 全局安装 `init` 与平台启用/待办任务；`0004` 协议 v2.0 多平台与 D1–D4 决策（Tauri / RN / 拆 feature）；`0005` 设计令牌单一来源与生成器；`0006` 输出契约（design-direction / audit-report）与 waiver；`0007` Server Web 门户与防 Agent 自助审批；`0008` 工具包仓库边界（方式 B）与 ADR 制度本身。
-- [ ] **流程约束**：PR 模板增加「ADR」勾选与链接；`CODEOWNERS` 覆盖 `docs/adr/`；ADR 状态流转（proposed → accepted / rejected；accepted → superseded 由新 ADR 引用）；已在 PLAN/README 中引用的关键决策必须有 ADR 链接。
-- [ ] **校验脚本 `scripts/check-adr.mjs`**（CI `ui-flow-check` 新增 `adr` 步骤）：文件命名 `NNNN-<slug>.md` 且编号连续不重复；必填字段完整；`status` 合法；`accepted` 需 `date`；`superseded` 必须有存在的 `superseded_by` 且被指向 ADR 回引 `supersedes`；索引与目录一致；`git diff` 涉及受保护/架构路径（`specs/_schemas/**`、`scripts/lib/state-machine.mjs`、`scripts/lib/approve.mjs`、`skills/**`、`scripts/check-boundaries.mjs`、`.github/workflows/**`、`design/tokens.json`、`ui-flow.config.json` 等）时要求同一批变更包含新增/修改的 ADR 文件（或 PR 带 `adr-not-needed` 标签并说明理由）；ADR 正文需含 ≥2 个候选方案。
-- [ ] **AGENTS.md / CLAUDE.md / skills 协作约束**：硬规则新增「架构性变更先写 ADR（Proposed → Accepted → 实现）；不得跳过 ADR 直接改协议/门禁」；Agent 起草 ADR 时不得自评为 Accepted（Accepted 由人工评审后设置，类比 approve 的人工属性）。
-- [ ] **测试 `tests/adr.test.mjs`**：模板/编号/索引一致性；superseded 链；候选方案不足 2 个被拒；受保护路径变更无 ADR 时 CI 步骤失败、带 `adr-not-needed` 放行；历史回填 ADR 全部通过校验。
-- [ ] **文档**：`docs/adr/README.md`（流程 SOP + 何时需要 ADR 的速查表 + 状态流转图）；`docs/CHANGELOG.md` 记录 2.2.0；README 增加 ADR 章节与命令。
+### M11：ADR 决策记录体系 —— 整个开发过程遵循 ADR（Day 26–27，已交付）
+- [x] **ADR 目录与模板**：`docs/adr/` —— `_template.md`（frontmatter：`adr` 编号、`title`、`status: proposed|accepted|rejected|superseded|deprecated`、`date`、`deciders`、`supersedes`/`superseded_by`、`related`（PLAN milestone / specs 章节 / PR）；正文：背景与问题、约束、候选方案（≥2，含被拒方案及原因）、决策、后果（正面/负面/风险）、迁移与兼容、回滚方式）。
+- [x] **ADR 索引**：`docs/adr/README.md` 自动或手工维护编号、标题、状态、日期、关联里程碑；CI 校验索引与文件一致。
+- [x] **必须写 ADR 的变更范围（全开发过程）**：协议与 Schema（`brief_version` / `gate.schema_version` / `tiers.json` / frontmatter）；状态机跃迁；门禁与目录边界规则 R1–R9；组件三级 Tier 与隔离策略；平台启用/待办任务与全局安装机制；令牌（`tokens.json`）单一来源与生成器；Skill 输入输出契约与接入关系；CI 工作流与检查架构；Server Web 门户及审批安全模型；或任何「难以回退 / 跨模块」的决定。—— 写 ADR 是**实现的前置**：Proposed ADR 评审通过后转 Accepted 才写代码。
+- [x] **回填历史 ADR（已交付部分）**：为已落地决策补建 ADR 并标注 retrospective —— 建议条目：`0001` 门禁状态机与目录边界；`0002` 组件三级隔离（Tonic → AntD 适配器 → 自建）；`0003` 全局安装 `init` 与平台启用/待办任务；`0004` 协议 v2.0 多平台与 D1–D4 决策（Tauri / RN / 拆 feature）；`0005` 设计令牌单一来源与生成器；`0006` 输出契约（design-direction / audit-report）与 waiver；`0007` Server Web 门户与防 Agent 自助审批；`0008` 工具包仓库边界（方式 B）与 ADR 制度本身。
+- [x] **流程约束**：PR 模板增加「ADR」勾选与链接；`CODEOWNERS` 覆盖 `docs/adr/`；ADR 状态流转（proposed → accepted / rejected；accepted → superseded 由新 ADR 引用）；已在 PLAN/README 中引用的关键决策必须有 ADR 链接。
+- [x] **校验脚本 `scripts/check-adr.mjs`**（CI `ui-flow-check` 新增 `adr` 步骤）：文件命名 `NNNN-<slug>.md` 且编号连续不重复；必填字段完整；`status` 合法；`accepted` 需 `date`；`superseded` 必须有存在的 `superseded_by` 且被指向 ADR 回引 `supersedes`；索引与目录一致；`git diff` 涉及受保护/架构路径（`specs/_schemas/**`、`scripts/lib/state-machine.mjs`、`scripts/lib/approve.mjs`、`skills/**`、`scripts/check-boundaries.mjs`、`.github/workflows/**`、`design/tokens.json`、`ui-flow.config.json` 等）时要求同一批变更包含新增/修改的 ADR 文件（或 PR 带 `adr-not-needed` 标签并说明理由）；ADR 正文需含 ≥2 个候选方案。
+- [x] **AGENTS.md / CLAUDE.md / skills 协作约束**：硬规则新增「架构性变更先写 ADR（Proposed → Accepted → 实现）；不得跳过 ADR 直接改协议/门禁」；Agent 起草 ADR 时不得自评为 Accepted（Accepted 由人工评审后设置，类比 approve 的人工属性）。
+- [x] **测试 `tests/adr.test.mjs`**：模板/编号/索引一致性；superseded 链；候选方案不足 2 个被拒；受保护路径变更无 ADR 时 CI 步骤失败、带 `adr-not-needed` 放行；历史回填 ADR 全部通过校验。
+- [x] **文档**：`docs/adr/README.md`（流程 SOP + 何时需要 ADR 的速查表 + 状态流转图）；`docs/CHANGELOG.md` 记录 2.3.0；README 增加 ADR 章节与命令。
 
 ---
 
@@ -208,7 +208,7 @@
 - [x] M8 六个 Skill 的平台化（正文不增长，平台细节入 `references/platforms/<p>.md`）、`capture-previews.mjs`、按平台 CI
 - [x] M9 多平台并发/一致性测试、平台文档、CHANGELOG 2.2.0
 - [x] M10（v2.1）Server Web 页面：`scripts/server.mjs` + `web/` 单页（feature 列表 / brief / 调子 / 四态对照 / 审计 / checklist）+ approve/reject 面板 + 一次性 token 防 Agent 自助审批 + `scripts/lib/approve.mjs` 共用状态机 + `tests/server.test.mjs` + 文档
-- [ ] M11（v2.2 仅规划）ADR 决策记录体系：`docs/adr/`（`_template.md` + `README.md` 索引）+ 回填历史 ADR 0001–0008 + `scripts/check-adr.mjs`（CI `adr` 步骤）+ 受保护路径变更强制 ADR（或 `adr-not-needed`）+ PR 模板/CODEOWNERS/AGENTS 硬规则 + `tests/adr.test.mjs` + 文档；**整个开发过程遵循 ADR（Proposed → Accepted → 实现）**
+- [x] M11（v2.2）ADR 决策记录体系：`docs/adr/`（`_template.md` + `README.md` 索引）+ 回填历史 ADR 0001–0008 + `scripts/check-adr.mjs`（CI `adr` 步骤）+ 受保护路径变更强制 ADR（或 `adr-not-needed`）+ PR 模板/CODEOWNERS/AGENTS 硬规则 + `tests/adr.test.mjs` + 文档；**整个开发过程遵循 ADR（Proposed → Accepted → 实现）**
 
 ---
 

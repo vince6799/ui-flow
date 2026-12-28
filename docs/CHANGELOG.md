@@ -34,8 +34,11 @@
 ### 全局安装与平台启用管理
 - 全局安装：`npm install -g github:vince6799/ui-flow` → `ui-flow init --platforms web,macos`；也可用 `npx github:vince6799/ui-flow init …`。
 - `init --platforms <list>`：初始化时指定本仓库启用的平台（默认 `web`），写入 `ui-flow.config.json#enabledPlatforms`；每个启用平台的 `platforms.<p>` 配置条目自动补齐。
-- 新命令 `ui-flow platforms list | add <p1,p2> | remove <p1,p2>`（`scripts/platforms.mjs`，bin `ui-flow-platforms`，`npm run platforms`）：后期补充或收敛要支持的平台；不能清空（至少保留一个）。
-- 门禁与 CI：`gate.mjs ready` 拒绝未启用平台并提示 `platforms add <p>`；`ui-flow-check` 新增 `platforms` 步骤（gate 平台必须 ⊆ enabledPlatforms）。
+- 新命令 `ui-flow platforms list | add <p1,p2> | start <p1,p2> | remove <p1,p2>`（`scripts/platforms.mjs`，bin `ui-flow-platforms`，`npm run platforms`）：
+  - **后期新增平台** `platforms add` → 写入 `platformTasks`（`status: pending`，未完成待办任务），**不直接启用**；
+  - **用户确认什么时候开始** `platforms start` → 任务 `pending → active`（记 `startedAt`），平台进入 `enabledPlatforms`；
+  - `platforms remove`：取消待办任务或移除启用平台（至少保留一个）；`platforms list`：已启用 / 待确认任务 / 可用平台。
+- 门禁与 CI：`gate.mjs ready` 拒绝未启用平台并给出 add/start 提示；`ui-flow-check` 新增 `platforms` 步骤（gate 平台必须 ⊆ enabledPlatforms；`platformTasks` 与 `enabledPlatforms` 状态一致校验）；`AGENTS.md` 硬规则第 6 条：pending 平台只能由用户确认后 `start`，Agent 不得自行启用。
 - 测试：`tests/platforms-cli.test.mjs`（4 例，含 `npm pack` → `npm install -g --prefix` 全局安装冒烟）。
 
 ### 测试

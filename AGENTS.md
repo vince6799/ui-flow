@@ -22,6 +22,7 @@
 3. 永远不要自己执行 `node scripts/gate.mjs approve|reject|reintegrate`；把命令打印给人工执行。
 4. 不要在功能分支上修改 `packages/ui/**` 与 `design/tokens.css`；需要时停下来上报。
 5. 每个 Skill 的 `SKILL.md` 末尾都有 `<STOP>` 块，读到即停止，等待人工输入。
+6. 平台以 `ui-flow.config.json#enabledPlatforms` 为准；`platformTasks` 中 `pending` 的待办平台只能由**用户确认**后执行 `ui-flow platforms start <p>` 开始，Agent 不得自行 `start`/启用平台。
 
 ## 本地校验
 

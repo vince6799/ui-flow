@@ -28,7 +28,10 @@
 | `PLATFORM_VARIANT_MISSING`（ready） | brief `platforms` 声明的平台没有对应变体 | 每个声明平台至少 1 个 `variant.platform` 匹配的变体（v2：`features/<f>/ui/<platform>/V<n>`） |
 | `VARIANT_PLATFORM_UNDECLARED` | 变体 `platform` 不在 brief `platforms` 内 | 改 variant.platform 或 brief platforms |
 | `INVALID_PLATFORMS` | platforms 为空/未知平台 | 只能 `web|macos|windows|linux|android|ios`，frontmatter 用数组 `platforms: [web]` |
-| `以下平台尚未在本仓库启用`（ready） | brief 的 platforms 不在 `ui-flow.config.json#enabledPlatforms` | 运行 `ui-flow platforms add <platform>`（或 `npm run platforms -- add <p>`）后重试 |
+| `以下平台尚未在本仓库启用`（ready） | brief 的 platforms 不在 `enabledPlatforms` | 若已在待办任务：`ui-flow platforms start <platform>`（用户确认）；否则 `platforms add` → `start` 后重试 |
+| 平台加了但还不能用（gate ready / check 仍报未启用） | `platforms add` 只进待办任务（`platformTasks` pending），不启用 | 由**用户确认**后执行 `ui-flow platforms start <platform>`；`platforms list` 查看待确认任务 |
+| `平台 x 不在待办任务中`（start） | 未先加入待办任务 | `ui-flow platforms add <platform>` 加入待办，再 `platforms start <platform>` |
+| `platformTasks(x) 为 pending 但已在 enabledPlatforms`（platforms 步骤） | 手改 config 导致状态不一致 | 执行 `platforms start x`（把任务置 active）或 `platforms remove x` 取消待办 |
 | `platforms` 检查步骤失败 | gate 用了未启用平台，或 enabledPlatforms 含未知值 | 同上；或 `ui-flow platforms list` 核对 |
 | `至少保留一个启用平台` | `platforms remove` 把全部平台移除 | 保留至少一个（通常 web） |
 | `ui-flow: command not found` | 未全局安装 | `npm install -g github:vince6799/ui-flow`，或改用 `npx github:vince6799/ui-flow …` |

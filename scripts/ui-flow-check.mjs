@@ -84,13 +84,23 @@ await step("platforms", async () => {
   const enabled = Array.isArray(cfg.enabledPlatforms) && cfg.enabledPlatforms.length ? cfg.enabledPlatforms : ["web"];
   const unknown = enabled.filter((p) => !PLATFORMS.includes(p));
   if (unknown.length) violations.push(`ui-flow.config.json#enabledPlatforms 含未知平台：${unknown.join(", ")}`);
+  const tasks = Array.isArray(cfg.platformTasks) ? cfg.platformTasks : [];
+  for (const tk of tasks) {
+    if (!tk || !PLATFORMS.includes(tk.platform)) violations.push(`platformTasks 含未知平台：${JSON.stringify(tk)}`);
+    else if (!["pending", "active"].includes(tk.status)) violations.push(`platformTasks(${tk.platform}) status 非法：${tk.status}`);
+    else if (tk.status === "pending" && enabled.includes(tk.platform)) violations.push(`platformTasks(${tk.platform}) 为 pending 但已在 enabledPlatforms（应 platforms start 或取消任务）`);
+    else if (tk.status === "active" && !enabled.includes(tk.platform)) violations.push(`platformTasks(${tk.platform}) 为 active 但不在 enabledPlatforms`);
+  }
   for (const f of await listSpecDirs()) {
     const gateFile = path.join(root, cfg.specsDir, f, "gate.json");
     if (!isFile(gateFile)) continue;
     try {
       const gate = JSON.parse(await readFile(gateFile, "utf8"));
       for (const p of gate.platforms ?? []) {
-        if (!enabled.includes(p)) violations.push(`${cfg.specsDir}/${f}/gate.json: 平台 ${p} 未在 enabledPlatforms 中启用（ui-flow platforms add ${p}）`);
+        if (!enabled.includes(p)) {
+          const pending = tasks.some((tk) => tk?.platform === p && tk.status === "pending");
+          violations.push(`${cfg.specsDir}/${f}/gate.json: 平台 ${p} 未在 enabledPlatforms 中启用（${pending ? `已在待办任务，用户确认后执行 ui-flow platforms start ${p}` : `先 ui-flow platforms add ${p} 再由用户 start`}）`);
+        }
       }
     } catch {}
   }

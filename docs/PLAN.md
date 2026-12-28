@@ -153,7 +153,7 @@
 - [x] `ui-flow-check.mjs` 增加 `outputs` 步骤
 - [x] M4 防分叉：`sync-agents.mjs --check` 增加分叉扫描（`skills/` 之外的 `SKILL.md`、陈旧入口）
 - [x] 一键激活：`scripts/init.mjs`（`npx github:vince6799/ui-flow init`）—— 安装 + 生成入口 + 校验，幂等，32 个测试通过
-- [x] 全局安装 + 平台启用管理：`npm install -g github:vince6799/ui-flow` → `ui-flow init --platforms web,macos`；后期 `ui-flow platforms add/remove/list`；`enabledPlatforms` 写入 config，`gate ready` 与 CI `platforms` 步骤强制校验
+- [x] 全局安装 + 平台启用管理：`npm install -g github:vince6799/ui-flow` → `ui-flow init --platforms web,macos`；后期新增平台 `platforms add` 进入 `platformTasks`（pending，未完成任务）→ **由用户确认** `platforms start` 后才启用；`platforms list/remove`；`enabledPlatforms` 写入 config，`gate ready` 与 CI `platforms` 步骤强制校验
 - [x] 工具包仓库范围护栏：`.uiflow-toolkit` + `scripts/check-scope.mjs` + `scope` 步骤（只允许工作流内容；业务仓库自动跳过）
 - [x] M4 测试：`tests/contracts.test.mjs`、`tests/cross-agent.test.mjs`（fixtures ×3 Agent、3×3 交叉、越界样例）；更新 `cli.test` / `worktree-concurrency.test` / `agents-sync.test` 夹具（写入 design-direction 与 audit-report）
 - [x] M5 文档：README 技能表与门禁表、getting-started 多 Agent 入口节、troubleshooting 新错误码、CHANGELOG 1.1.0

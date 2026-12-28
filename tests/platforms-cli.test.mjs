@@ -47,42 +47,71 @@ test("init --platforms 指定要支持的平台；未指定默认 web；非法�
   assert.ok(st.stdout.includes("启用平台：web, macos"), st.stdout);
 });
 
-test("后期补充平台：platforms add / list / remove（脚本与 init 子命令两种入口）", async () => {
+test("后期补充平台：add 进入待办任务(pending)，用户确认后 start 才启用（脚本与 init 子命令两种入口）", async () => {
   const d = await tmp();
   assert.equal(run("scripts/init.mjs", ["--target", d, "--yes"]).status, 0);
   assert.deepEqual(cfgOf(d).enabledPlatforms, ["web"]);
 
+  // add → 待办任务，不启用
   let r = run("scripts/platforms.mjs", ["add", "android,ios", "--root", d]);
   assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(cfgOf(d).enabledPlatforms, ["web", "android", "ios"]);
-  assert.ok(r.stdout.includes("新增：android, ios"));
+  assert.deepEqual(cfgOf(d).enabledPlatforms, ["web"], "add 不得立即启用平台");
+  let tasks = cfgOf(d).platformTasks;
+  assert.deepEqual(tasks.filter((t) => t.status === "pending").map((t) => t.platform).sort(), ["android", "ios"]);
+  assert.ok(tasks.every((t) => t.platform !== "web"));
+  assert.ok(tasks[0].addedAt);
+  assert.ok(r.stdout.includes("已加入待办任务") && r.stdout.includes("platforms start android,ios"));
   // 新增平台的 config 条目一并补齐
   assert.equal(cfgOf(d).platforms.android.stack, "react-native");
   assert.equal(cfgOf(d).platforms.ios.previewAdapter, "detox/ios");
 
-  // 幂等
+  // 重复 add 幂等
   r = run("scripts/platforms.mjs", ["add", "android", "--root", d]);
   assert.equal(r.status, 0);
-  assert.deepEqual(cfgOf(d).enabledPlatforms, ["web", "android", "ios"]);
+  assert.ok(r.stdout.includes("已在待办"));
 
-  // list
-  r = run("scripts/platforms.mjs", ["list", "--root", d]);
-  assert.ok(r.stdout.includes("已启用平台：web, android, ios"));
-  assert.ok(r.stdout.includes("未启用平台：macos, windows, linux"));
-
-  // init 子命令入口
-  r = run("scripts/init.mjs", ["platforms", "add", "macos", "--target", d, "--yes"]);
+  // start → 用户确认开始，pending → active 并启用
+  r = run("scripts/platforms.mjs", ["start", "android", "--root", d]);
   assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(cfgOf(d).enabledPlatforms, ["web", "macos", "android", "ios"]);
-  r = run("scripts/init.mjs", ["platforms", "list", "--target", d]);
-  assert.ok(r.stdout.includes("web, macos, android, ios"), r.stdout);
+  assert.deepEqual(cfgOf(d).enabledPlatforms, ["web", "android"]);
+  const aTask = cfgOf(d).platformTasks.find((t) => t.platform === "android");
+  assert.equal(aTask.status, "active");
+  assert.ok(aTask.startedAt);
+  assert.ok(r.stdout.includes("已开始并启用：android"));
 
-  // remove
+  // start 未在待办任务的平台 → 拒绝
+  r = run("scripts/platforms.mjs", ["start", "linux", "--root", d]);
+  assert.notEqual(r.status, 0);
+  assert.ok(r.stderr.includes("不在待办任务中"), r.stderr);
+
+  // list 显示已启用与待确认
+  r = run("scripts/platforms.mjs", ["list", "--root", d]);
+  assert.ok(r.stdout.includes("已启用平台：web, android"), r.stdout);
+  assert.ok(r.stdout.includes("待确认平台：ios"), r.stdout);
+  assert.ok(r.stdout.includes("位置") === false);
+  assert.ok(r.stdout.includes("- ios [pending]"), r.stdout);
+
+  // init 子命令入口：start 剩余 pending
+  r = run("scripts/init.mjs", ["platforms", "start", "ios", "--target", d, "--yes"]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(cfgOf(d).enabledPlatforms, ["web", "android", "ios"]);
+  r = run("scripts/init.mjs", ["platforms", "list", "--target", d]);
+  assert.ok(r.stdout.includes("web, android, ios"), r.stdout);
+
+  // remove 启用平台
+  r = run("scripts/platforms.mjs", ["remove", "android", "--root", d]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(cfgOf(d).enabledPlatforms, ["web", "ios"]);
+
+  // remove 待办任务（取消）
+  assert.equal(run("scripts/platforms.mjs", ["add", "macos", "--root", d]).status, 0);
   r = run("scripts/platforms.mjs", ["remove", "macos", "--root", d]);
   assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(cfgOf(d).enabledPlatforms, ["web", "android", "ios"]);
-  // 不能清空
-  r = run("scripts/platforms.mjs", ["remove", "web,android,ios", "--root", d]);
+  assert.ok(r.stdout.includes("取消待办：macos"), r.stdout);
+  assert.ok(!cfgOf(d).platformTasks.some((t) => t.platform === "macos" && t.status === "pending"));
+
+  // 不能清空启用平台
+  r = run("scripts/platforms.mjs", ["remove", "web,ios", "--root", d]);
   assert.notEqual(r.status, 0);
   assert.ok(r.stderr.includes("至少保留一个"));
   // 未知平台
@@ -95,7 +124,7 @@ test("后期补充平台：platforms add / list / remove（脚本与 init 子命
   assert.ok(r.stderr.includes("尚未初始化") && r.stderr.includes("ui-flow init"), r.stderr);
 });
 
-test("ui-flow-check 的 platforms 步骤：gate 使用了未启用平台 → 失败并提示 add", async () => {
+test("ui-flow-check 的 platforms 步骤：未启用平台失败；待办中提示 start；start 后通过", async () => {
   const d = await tmp();
   await writeFile(path.join(d, "README.md"), "# app\n");
   assert.equal(run("scripts/init.mjs", ["--target", d, "--yes"]).status, 0);
@@ -103,13 +132,19 @@ test("ui-flow-check 的 platforms 步骤：gate 使用了未启用平台 → 失
   const { mkdir } = await import("node:fs/promises");
   await mkdir(path.join(d, "specs/mac-feature"), { recursive: true });
   await writeFile(path.join(d, "specs/mac-feature/gate.json"), JSON.stringify(g, null, 2));
-  const r = run("scripts/ui-flow-check.mjs", ["--root", d, "--skip", "brief,imports,tiers,outputs,tokens,init,scope"]);
+  let r = run("scripts/ui-flow-check.mjs", ["--root", d, "--skip", "brief,imports,tiers,outputs,tokens,init,scope"]);
   assert.equal(r.status, 1, r.stdout + r.stderr);
   assert.ok(r.stdout.includes("✗ platforms"), r.stdout);
   assert.ok(r.stdout.includes("未在 enabledPlatforms 中启用") && r.stdout.includes("platforms add macos"), r.stdout);
 
-  // 补充平台后通过
+  // add 只进待办 → 仍失败，但提示 start
   assert.equal(run("scripts/platforms.mjs", ["add", "macos", "--root", d]).status, 0);
+  r = run("scripts/ui-flow-check.mjs", ["--root", d, "--skip", "brief,imports,tiers,outputs,tokens,init,scope"]);
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.ok(r.stdout.includes("platforms start macos"), r.stdout);
+
+  // 用户确认 start → 通过
+  assert.equal(run("scripts/platforms.mjs", ["start", "macos", "--root", d]).status, 0);
   const r2 = run("scripts/ui-flow-check.mjs", ["--root", d, "--skip", "brief,imports,tiers,outputs,tokens,init,scope"]);
   assert.equal(r2.status, 0, r2.stdout + r2.stderr);
   assert.ok(r2.stdout.includes("✓ platforms"), r2.stdout);
@@ -133,8 +168,12 @@ test("全局安装冒烟：npm pack → npm install -g --prefix → ui-flow init
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.deepEqual(cfgOf(target).enabledPlatforms, ["web", "linux"]);
   assert.ok(existsSync(path.join(target, "skills/brief-griller/SKILL.md")));
-  // 全局安装后可用 ui-flow platforms 补充
+  // 全局安装后：add → 待办任务；用户确认 start 后才启用
   const add = spawnSync(binPath, ["platforms", "add", "android", "--target", target], { encoding: "utf8", timeout: 60000, env: { ...process.env, UI_FLOW_ROOT: "" } });
   assert.equal(add.status, 0, add.stdout + add.stderr);
+  assert.deepEqual(cfgOf(target).enabledPlatforms, ["web", "linux"]);
+  assert.deepEqual(cfgOf(target).platformTasks.map((t) => `${t.platform}:${t.status}`), ["android:pending"]);
+  const start = spawnSync(binPath, ["platforms", "start", "android", "--target", target], { encoding: "utf8", timeout: 60000, env: { ...process.env, UI_FLOW_ROOT: "" } });
+  assert.equal(start.status, 0, start.stdout + start.stderr);
   assert.deepEqual(cfgOf(target).enabledPlatforms, ["web", "linux", "android"]);
 });

@@ -22,8 +22,10 @@ npm install -g github:vince6799/ui-flow
 # 方式 A：在执行 UI 开发的仓库目录初始化并指定要支持的平台
 cd /path/to/your-ui-repo
 ui-flow init --platforms web,macos                # 指定平台；不指定默认 web；也可用 npx github:vince6799/ui-flow init …
-ui-flow init --status                             # 查看安装、入口与启用平台
-ui-flow platforms add android,ios                 # 后期补充要支持的平台（remove / list 同理）
+ui-flow init --status                             # 查看安装、入口、启用平台与待确认任务
+ui-flow platforms add android,ios                 # 后期新增平台 → 加入待办任务（pending，不立即启用）
+ui-flow platforms start android,ios               # 由用户确认开始：任务 → active，平台才进入 enabledPlatforms
+ui-flow platforms list                            # 已启用 / 待确认任务 / 可用平台
 
 # 方式 B：在本工具包仓库内开发（只允许开发工作流本身，见下）
 npm test                                   # 32 个用例：状态机 · lint · 扫描器 · CLI · init · 3 worktree 并发 · 跨 Agent 一致性
@@ -76,7 +78,7 @@ node scripts/gate.mjs init --feature my-feature
 | R5 | `packages/ui/src/antd\|custom` 有未登记组件 | `tiers.json` 登记 + `human:` 批准 |
 | R6 | gate.json 审批由 Agent 签署 / history 不连续 | 无，手改无效 |
 | R7 | Agent 入口与 `skills/` 不一致，或仓库内存在 `skills/` 之外的 `SKILL.md` 副本（分叉） | `node scripts/sync-agents.mjs` 重新生成；删除副本 |
-| R9 | brief 或 gate 使用了未在 `enabledPlatforms` 中启用的平台 | `ui-flow platforms add <platform>` 补充后才可用于功能 |
+| R9 | brief 或 gate 使用了未在 `enabledPlatforms` 中启用的平台 | `platforms add` 进待办任务 → **用户确认**后 `platforms start <platform>` 才启用；未启用平台不可用于功能 |
 | R8 | `design-direction.md` / `audit-report.json` 未通过契约；`ui_ready+` 缺 design-direction、`ui_approved+` 缺 audit-report；有 blocker 批准却无 `audit_waiver` | 运行 `design-director` / `ui-audit-guidelines` 重新产出；blocker 由人工处理或 `--waive-audit "<原因≥8字>"` |
 
 ## 常用命令

@@ -209,7 +209,13 @@ await run(async () => {
         const enabled = Array.isArray(cfg.enabledPlatforms) && cfg.enabledPlatforms.length ? cfg.enabledPlatforms : ["web"];
         const missing = briefPlatforms.filter((p) => !enabled.includes(p));
         if (missing.length) {
-          fail(`以下平台尚未在本仓库启用：${missing.join(", ")}\n先运行：ui-flow platforms add ${missing.join(",")}（或 node scripts/platforms.mjs add ${missing.join(",")}）`);
+          const pending = new Set((Array.isArray(cfg.platformTasks) ? cfg.platformTasks : []).filter((tk) => tk?.status === "pending").map((tk) => tk.platform));
+          const startable = missing.filter((p) => pending.has(p));
+          const toAdd = missing.filter((p) => !pending.has(p));
+          const lines = [];
+          if (toAdd.length) lines.push(`ui-flow platforms add ${toAdd.join(",")}   # 加入待办任务（不立即启用）`);
+          if (startable.length || toAdd.length) lines.push(`ui-flow platforms start ${missing.join(",")}   # 用户确认开始后才启用`);
+          fail(`以下平台尚未在本仓库启用：${missing.join(", ")}\n请由用户确认后执行：\n    ${lines.join("\n    ")}`);
         }
       }
       const { gate: next } = await transition(gate, "ready", { variants, platforms: briefPlatforms }, { agentNames: cfg.agentNames });

@@ -10,7 +10,7 @@ import { migrateRepo } from "../scripts/migrate-v2.mjs";
 import { renderTokens, checkTokens, writeTokens, loadTokensJson } from "../scripts/gen-tokens.mjs";
 import { loadConfig } from "../scripts/lib/config.mjs";
 import { PLATFORMS, defaultPlatformConfig } from "../scripts/lib/platforms.mjs";
-import { addPlatforms } from "../scripts/platforms.mjs";
+import { addPlatforms, startPlatforms } from "../scripts/platforms.mjs";
 
 const HUMAN = { actorType: "human", by: "张三" };
 const V = (id, platform, feature = "demo") => ({
@@ -94,8 +94,12 @@ test("gate.mjs ready：platforms 来自 brief；目录布局 ui/<platform>/V<n> 
   assert.notEqual(r.status, 0);
   assert.ok(r.stderr.includes("尚未在本仓库启用") && r.stderr.includes("platforms add macos"), r.stderr);
 
-  // 启用 macos 后：仍缺 macos 变体 → PLATFORM_VARIANT_MISSING
+  // 加入待办任务(未启用) → 仍提示先 start；用户确认 start 后：仍缺 macos 变体 → PLATFORM_VARIANT_MISSING
   await addPlatforms(root, "macos");
+  r = gate(["ready", "--feature", "two-plat", "--variants", "specs/two-plat/variants.json"], { root });
+  assert.notEqual(r.status, 0);
+  assert.ok(r.stderr.includes("platforms start macos"), r.stderr);
+  await startPlatforms(root, "macos");
   r = gate(["ready", "--feature", "two-plat", "--variants", "specs/two-plat/variants.json"], { root });
   assert.notEqual(r.status, 0);
   assert.ok(r.stderr.includes("PLATFORM_VARIANT_MISSING"), r.stderr);

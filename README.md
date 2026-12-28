@@ -13,12 +13,20 @@ api-integrator ◀── api_integrated ◀── ui_approved ◀──── ui
 ## 5 分钟上手
 
 ```bash
-npm test                                   # 27 个用例：状态机 · lint · 扫描器 · CLI · 3 worktree 并发 · 跨 Agent 一致性
+# 方式 A：在业务仓库中一键激活（推荐）—— 安装工具包 + 生成 Claude Code / Pi / Codex / Cursor 入口 + 校验无分叉
+cd /path/to/your-app
+npx github:vince6799/ui-flow init                 # 或本地克隆后：node /path/to/ui-flow/scripts/init.mjs --target .
+npx github:vince6799/ui-flow init --status        # 查看安装与入口状态
+
+# 方式 B：在本工具包仓库内开发
+npm test                                   # 32 个用例：状态机 · lint · 扫描器 · CLI · init · 3 worktree 并发 · 跨 Agent 一致性
 npm run check                              # brief · gate · 裸导入 · 降级登记
 bash scripts/worktree.sh my-feature        # 为功能开独立 worktree（多 Agent 并行）
 node scripts/gate.mjs init --feature my-feature
-# → 让 Agent 运行 brief-griller → brief-to-variants → ui-gatekeeper（人工审批）→ api-integrator
+# → 让 Agent 运行 brief-griller → design-director → brief-to-variants → ui-audit-guidelines → ui-gatekeeper（人工审批）→ api-integrator
 ```
+
+`init` 做的事：复制工具包文件（`scripts/` `skills/` `specs/_schemas` `specs/_templates` `tests/` `docs/ui-flow/` CI 工作流为**托管文件**，始终更新；`ui-flow.config.json` `design/tokens.css` `CODEOWNERS` `plugin.json` `packages/ui` `CLAUDE.md` 为**目标仓库拥有**，只在缺失时创建，`--force` 才覆盖）→ 生成入口 → 校验入口与源一致且无分叉副本。
 
 ## 仓库结构
 
@@ -28,7 +36,7 @@ node scripts/gate.mjs init --feature my-feature
 | `specs/_schemas/` | JSON Schema（gate / component-tier / brief-frontmatter） | M1 |
 | `specs/_templates/` | brief / gate / variants / checklist / api-integration 模板 | M1 |
 | `skills/*/SKILL.md` | 四个 Skill 的**唯一真源** + `references/` 按需读取 | M2 |
-| `scripts/` | `gate.mjs` 状态机 CLI、`brief-lint.mjs`、`scan-imports.mjs`、`check-tiers.mjs`、`check-boundaries.mjs`、`ui-flow-check.mjs`、`worktree.sh`、`sync-agents.mjs` | M1–M4 |
+| `scripts/` | `init.mjs` 一键激活 · `gate.mjs` 状态机 CLI · `brief-lint.mjs` · `scan-imports.mjs` · `check-tiers.mjs` · `check-boundaries.mjs` · `ui-flow-check.mjs` · `worktree.sh` · `sync-agents.mjs` | M1–M4 |
 | `packages/ui/` | `@ui-flow/ui` 隔离底座：`tonic/`（Tier 1）· `antd/`（Tier 2 适配器）· `custom/`（Tier 3）· `tiers.json` 降级登记 | M3 |
 | `design/tokens.css` | 全局设计令牌（受保护） | M3 |
 | `.github/workflows/ui-gatekeeper.yml` | CI：静态检查 + PR 边界门禁 + 预览挂载 | M4 |
@@ -42,9 +50,11 @@ node scripts/gate.mjs init --feature my-feature
 | 顺序 | Skill | 做什么 | 终止条件 |
 |------|-------|--------|----------|
 | 1 | `brief-griller` | 草稿先写完整 brief，未知项标 `ASSUMPTION`；最多 2 轮选择题（带 default）；超轮自动降级 | brief `status: ready` 且 lint 通过 → `<STOP>` |
-| 2 | `brief-to-variants` | 只读 brief，产出 2–3 个实质差异的变体，每个覆盖 empty/loading/error/success 四态并截图；`gate → ui_ready` | 输出对照表 → `<STOP>`，不审批、不写 api/ |
-| 3 | `ui-gatekeeper` | 生成 checklist、挂载截图证据、核验禁区；**打印** approve/reject 命令交人工执行；确认落盘 | 呈审后 → `<STOP>`，永不代替人工 |
-| 4 | `api-integrator` | 先 `assert-api-allowed`；DOM 锁、OpenAPI→DTO 映射、只写 `api/`；冲突上报而不改 UI；`gate → api_integrated` | integrate 成功 → `<STOP>` |
+| 2 | `design-director` | 定调子：反 AI 模板腔，企业控制台密度/层次，Tonic UI v3 语义对齐；输出 `design-direction.md` | 契约校验通过 → `<STOP>` |
+| 3 | `brief-to-variants` | 只读 brief，产出 2–3 个实质差异的变体，每个覆盖 empty/loading/error/success 四态并截图；`gate → ui_ready` | 输出对照表 → `<STOP>`，不审批、不写 api/ |
+| 4 | `ui-audit-guidelines` | 门禁前交互与可访问性审计（对齐/等宽数字/三态/文案/对比度/键盘），只出报告与阻塞项 | 报告生成 → `<STOP>`，不改 DOM |
+| 5 | `ui-gatekeeper` | 生成 checklist、挂载截图证据、核验禁区；**打印** approve/reject 命令交人工执行；确认落盘 | 呈审后 → `<STOP>`，永不代替人工 |
+| 6 | `api-integrator` | 先 `assert-api-allowed`；DOM 锁、OpenAPI→DTO 映射、只写 `api/`；冲突上报而不改 UI；`gate → api_integrated` | integrate 成功 → `<STOP>` |
 
 ## 门禁一览（CI 强制）
 
@@ -56,10 +66,13 @@ node scripts/gate.mjs init --feature my-feature
 | R4 | `features/**` 裸导入 `antd` / `@ant-design/*` / `@tonic-ui/*` | 无，只能 `@ui-flow/ui` |
 | R5 | `packages/ui/src/antd\|custom` 有未登记组件 | `tiers.json` 登记 + `human:` 批准 |
 | R6 | gate.json 审批由 Agent 签署 / history 不连续 | 无，手改无效 |
+| R7 | Agent 入口与 `skills/` 不一致，或仓库内存在 `skills/` 之外的 `SKILL.md` 副本（分叉） | `node scripts/sync-agents.mjs` 重新生成；删除副本 |
 
 ## 常用命令
 
 ```bash
+npx github:vince6799/ui-flow init [--target <dir>] [--agents claude,pi,codex,cursor] [--copy] [--force]   # 一键激活 / 更新
+npx github:vince6799/ui-flow init --status                                                                   # 安装与入口状态
 node scripts/gate.mjs <init|validate|status|ready|approve|reject|integrate|reintegrate|assert-api-allowed>
 node scripts/brief-lint.mjs specs/<f>/brief.md [--all]
 node scripts/scan-imports.mjs

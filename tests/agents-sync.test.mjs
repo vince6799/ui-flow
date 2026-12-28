@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const REPO = fileURLToPath(new URL("../", import.meta.url));
-const skills = ["brief-griller", "brief-to-variants", "ui-gatekeeper", "api-integrator"];
+const skills = ["brief-griller", "design-director", "brief-to-variants", "ui-audit-guidelines", "ui-gatekeeper", "api-integrator"];
 
 test("每个 SKILL.md 有 name/description/summary/order 与 <STOP> 块", async () => {
   for (const name of skills) {

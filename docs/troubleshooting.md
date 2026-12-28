@@ -139,3 +139,31 @@ node scripts/check-tiers.mjs 通过 → 导出到 index.ts → PR 带 ui-infra �
 4. **CI 层**：`check-boundaries.mjs` 对每个 `api/` 变更重新校验 gate；`sync-agents --check` 防止 Skill 被悄悄改掉。
 
 如果某个 Agent 仍然尝试自我审批，它会在第 2 层得到 `HUMAN_REQUIRED`；此时请把终端中的审批命令交给人工。
+
+---
+
+## 9. `init` / 多 Agent 入口
+
+| 现象 | 排查 |
+|------|------|
+| `init --status` 显示 `— 未启用` | 该 Agent 的入口根目录不存在（例如只用 `--agents pi` 初始化过）。需要时重新运行 `init --agents claude,pi,codex,cursor` |
+| `入口与源不一致：.claude/skills/x 与 skills/x 不一致` | 软链接目标被改或指向错误；`node scripts/sync-agents.mjs` 重建 |
+| `分叉：features/.../SKILL.md 不是软链接，且不在 skills/ 下` | 仓库内出现了 `skills/` 之外的 `SKILL.md` 副本；删除副本或移入 `skills/` 并重新同步 |
+| `陈旧入口：.claude/skills/x 没有对应的 skills/x` | skill 被删除但入口残留；删除该入口目录 |
+| `副本模式入口校验失败` | `--copy` 模式下入口目录内容与 `skills/<name>` 不一致；`init --copy` 重新生成 |
+| `目标在 git 仓库子目录内，提升到仓库根` | 正常提示：`--target` 指向子目录时自动改为仓库根 |
+| `不是 git 仓库；建议在仓库根目录运行` | 目标未 `git init`；CI 与门禁依赖 git，建议先初始化 |
+| 重复 `init` 后我的 `ui-flow.config.json` 没变 | 设计如此：目标仓库拥有的文件默认保留；需要恢复默认加 `--force` |
+| macOS 上状态显示 `/private/var/...` | `/var` 是 `/private/var` 的符号链接，`init` 已按真实路径比较，无需处理 |
+| `npx github:vince6799/ui-flow init` 很慢 | 首次需要克隆仓库；之后走 npx 缓存。也可 `git clone` 后用 `node scripts/init.mjs --target` |
+
+### 入口与源的对应关系
+
+| Agent | 入口 | 形态 | 校验方式 |
+|-------|------|------|----------|
+| Claude Code | `.claude/skills/<name>` | 软链接 → `../../skills/<name>` | `readlink` 与预期目标比对 |
+| Pi | `.agents/skills/<name>` | 同上 | 同上 |
+| Cursor | `.cursor/rules/ui-flow-<name>.mdc` | 生成副本 | 正文与 `SKILL.md` 逐字节比对 |
+| Codex / 通用 | `AGENTS.md` | 生成索引 | 重新渲染后比对 |
+
+CI 的 `Agent shims in sync` 步骤即 `node scripts/sync-agents.mjs --check`，包含以上比对与分叉扫描。

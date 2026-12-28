@@ -6,26 +6,39 @@
 
 ## 1. 接入工程师：装进业务仓库
 
-### 1.1 复制基础设施
-
-把以下目录/文件复制到业务仓库根目录（或以 git submodule / 包的形式引入）：
-
-```
-specs/            （含 _schemas、_templates、README.md）
-skills/
-scripts/
-packages/ui/      （若已有 packages/ui，只需合并 src/tonic|antd|custom 与 tiers.json）
-design/tokens.css （若已有令牌文件，改 ui-flow.config.json#tokensFile 指向它）
-.github/workflows/ui-gatekeeper.yml
-.github/CODEOWNERS
-.claude-plugin/plugin.json（可选，Claude Code 插件）
-```
-
-然后：
+### 1.1 一键激活（推荐）
 
 ```bash
-node scripts/sync-agents.mjs          # 生成 .claude/skills · .agents/skills · .cursor/rules · AGENTS.md
-npm test                              # 跑一遍 27 个用例确认环境
+cd /path/to/your-app                      # 目标仓库（git 子目录会自动提升到仓库根）
+npx github:vince6799/ui-flow init          # 安装 + 生成 Claude Code / Pi / Codex / Cursor 入口 + 校验
+npx github:vince6799/ui-flow init --status # 查看状态
+```
+
+已克隆本工具包时等价于 `node /path/to/ui-flow/scripts/init.mjs --target .`。常用选项：
+
+| 选项 | 作用 |
+|------|------|
+| `--agents claude,pi,codex,cursor` | 只生成指定入口（AGENTS.md 作为硬规则索引始终生成） |
+| `--copy` | 用整目录副本代替软链接（Windows）；校验按内容比对 |
+| `--force` | 覆盖目标仓库拥有的文件（配置、令牌、CODEOWNERS、plugin.json、packages/ui） |
+| `--yes` | 非交互环境跳过「已安装，继续？」确认 |
+| 子命令 `sync` / `status` | 只重新生成入口 / 只查看状态 |
+
+重复执行是幂等的：工具包文件始终更新到最新，目标仓库拥有的文件默认保留。
+
+### 1.2 `init` 做了什么
+
+托管文件（始终更新为工具包版本）：`scripts/` · `skills/` · `tests/` · `specs/_schemas/` · `specs/_templates/` · `specs/README.md` · `.github/workflows/ui-gatekeeper.yml` · `docs/ui-flow/`
+
+目标仓库拥有（缺失时创建，`--force` 才覆盖）：`ui-flow.config.json` · `design/tokens.css` · `.github/CODEOWNERS` · `.claude-plugin/plugin.json` · `packages/ui/` · `CLAUDE.md`（内容为 `@AGENTS.md`）
+
+生成的入口：`.claude/skills/<name>`（软链接 → `skills/<name>`，Claude Code）· `.agents/skills/<name>`（同上，Pi）· `.cursor/rules/ui-flow-<name>.mdc`（Cursor）· `AGENTS.md`（Codex 与通用索引）。
+
+安装完成后：
+
+```bash
+npm test                              # 跑一遍用例确认环境（tests/ 已随工具包安装）
+node scripts/ui-flow-check.mjs       # 静态检查
 ```
 
 ### 1.2 调整 `ui-flow.config.json`

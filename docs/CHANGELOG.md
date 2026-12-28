@@ -12,6 +12,17 @@
 
 ---
 
+## 1.1.0 — 2025-01（进行中）
+
+### 新增
+- `scripts/init.mjs`：一键激活。`npx github:vince6799/ui-flow init [--target] [--agents] [--copy] [--force] [--status]`，安装工具包、生成 Claude Code / Pi / Codex / Cursor 入口、校验无分叉；幂等，目标仓库拥有的文件默认保留。`package.json` 增加 `bin.ui-flow`。
+- Skills：`design-director`（定调子，反 AI 模板腔）、`ui-audit-guidelines`（门禁前审计，只出报告不改 DOM），含 `references/`。
+- `scripts/lib/agents.mjs`：入口生成/校验重构为模块；新增分叉检测（`skills/` 之外的 `SKILL.md`、陈旧入口）；软链接校验改为真正比对 `readlink` 目标（旧版因 EISDIR 从未实际比对）；`--copy` 改为整目录副本以保留 `references/`。
+- `docs/PLAN.md`：v1.1 增量计划与进度清单。
+
+### 待完成（见 docs/PLAN.md §5）
+- design-direction / audit-report 输出契约校验器与门禁接线；跨 Agent 一致性测试。
+
 ## 1.0.0 — 2025-01
 
 首个冻结版本。

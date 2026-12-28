@@ -23,13 +23,15 @@
     "check:outputs": "node scripts/skill-output-check.mjs all",
     "tokens": "node scripts/gen-tokens.mjs",
     "tokens:check": "node scripts/gen-tokens.mjs --check",
-    "migrate:v2": "node scripts/migrate-v2.mjs"
+    "migrate:v2": "node scripts/migrate-v2.mjs",
+    "platforms": "node scripts/platforms.mjs"
   },
   "bin": {
     "ui-flow": "./scripts/init.mjs",
     "ui-flow-gate": "./scripts/gate.mjs",
     "ui-flow-output-check": "./scripts/skill-output-check.mjs",
     "ui-flow-tokens": "./scripts/gen-tokens.mjs",
-    "ui-flow-migrate": "./scripts/migrate-v2.mjs"
+    "ui-flow-migrate": "./scripts/migrate-v2.mjs",
+    "ui-flow-platforms": "./scripts/platforms.mjs"
   }
 }

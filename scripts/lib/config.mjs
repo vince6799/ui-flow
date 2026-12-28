@@ -22,6 +22,8 @@ export const DEFAULT_CONFIG = Object.freeze({
     allowTokens: "design-tokens",
     allowUiInfra: "ui-infra",
   },
+  // 本仓库启用的平台（init --platforms 指定；后续 ui-flow platforms add 补充）
+  enabledPlatforms: ["web"],
   // v2.0 平台配置模型（ui-flow.config.json#platforms 可覆写每个平台）
   platforms: defaultPlatformConfig(),
 });

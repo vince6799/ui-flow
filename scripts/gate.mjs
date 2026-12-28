@@ -205,6 +205,13 @@ await run(async () => {
       const dd = await checkDesignDirectionFile(root, f, cfg);
       if (!dd.ok) fail(`design-direction.md 未通过契约（先运行 design-director）：\n  ${dd.errors.join("\n  ")}`);
       const briefPlatforms = parseFrontmatter(await readFile(briefFile, "utf8")).frontmatter?.platforms;
+      if (Array.isArray(briefPlatforms)) {
+        const enabled = Array.isArray(cfg.enabledPlatforms) && cfg.enabledPlatforms.length ? cfg.enabledPlatforms : ["web"];
+        const missing = briefPlatforms.filter((p) => !enabled.includes(p));
+        if (missing.length) {
+          fail(`以下平台尚未在本仓库启用：${missing.join(", ")}\n先运行：ui-flow platforms add ${missing.join(",")}（或 node scripts/platforms.mjs add ${missing.join(",")}）`);
+        }
+      }
       const { gate: next } = await transition(gate, "ready", { variants, platforms: briefPlatforms }, { agentNames: cfg.agentNames });
       await writeGate(f, next);
       ok(`${f}: draft → ui_ready（${variants.map((v) => v.id).join(", ")}）。请人工审阅后执行 approve 或 reject`);

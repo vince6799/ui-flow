@@ -28,6 +28,12 @@
 | `PLATFORM_VARIANT_MISSING`（ready） | brief `platforms` 声明的平台没有对应变体 | 每个声明平台至少 1 个 `variant.platform` 匹配的变体（v2：`features/<f>/ui/<platform>/V<n>`） |
 | `VARIANT_PLATFORM_UNDECLARED` | 变体 `platform` 不在 brief `platforms` 内 | 改 variant.platform 或 brief platforms |
 | `INVALID_PLATFORMS` | platforms 为空/未知平台 | 只能 `web|macos|windows|linux|android|ios`，frontmatter 用数组 `platforms: [web]` |
+| `以下平台尚未在本仓库启用`（ready） | brief 的 platforms 不在 `ui-flow.config.json#enabledPlatforms` | 运行 `ui-flow platforms add <platform>`（或 `npm run platforms -- add <p>`）后重试 |
+| `platforms` 检查步骤失败 | gate 用了未启用平台，或 enabledPlatforms 含未知值 | 同上；或 `ui-flow platforms list` 核对 |
+| `至少保留一个启用平台` | `platforms remove` 把全部平台移除 | 保留至少一个（通常 web） |
+| `ui-flow: command not found` | 未全局安装 | `npm install -g github:vince6799/ui-flow`，或改用 `npx github:vince6799/ui-flow …` |
+| 全局安装的 `ui-flow` 找不到工具包文件 | 在非目标仓库（如工具包仓库）运行了 init | 确保在 UI 开发仓库执行 `ui-flow init`；工具包仓库只开发工作流 |
+| 全局安装后建议 | npm global bin 在 PATH | `npm bin -g` 或检查 `npm prefix -g`/bin |
 | `VIEW_LOCK_MISSING` / `PLATFORM_VIEW_UNVERIFIED`（integrate） | 某个声明平台缺 `view_locks[p]` 或 `view_verified[p] !== true` | 按平台生成 `specs/<f>/view-lock.<platform>.json` 并在 api-integration.json 补齐 |
 | `VIEW_NOT_VERIFIED` | 既无 `view_verified` 也非旧版 `dom_verified` | 使用 v2 字段 `view_locks` + `view_verified`（或先 `migrate-v2.mjs`） |
 | `INVALID_INTEGRATION: $.view_locks 属性数 0 < minProperties 1` | 集成清单 `view_locks`/`view_verified` 为空对象 | 至少每个平台一项 |

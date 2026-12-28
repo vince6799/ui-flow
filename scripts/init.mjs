@@ -7,6 +7,8 @@
 //
 // 选项：
 //   --target <dir>     目标仓库目录（默认当前目录；若是 git 子目录则提升到仓库根）
+//   --platforms <list> 初始化时指定要支持的平台（默认 web）；后期可用 `ui-flow platforms add <p>` 补充
+//   --platforms <list> 本仓库支持/启用的 UI 平台，逗号分隔：web,macos,windows,linux,android,ios（默认 web）
 //   --agents <list>    要生成的入口，逗号分隔：claude,pi,codex,cursor（默认全部）
 //   --copy             用文件副本代替软链接（Windows）
 //   --force            覆盖目标仓库拥有的文件（ui-flow.config.json · design/tokens.css · CODEOWNERS · plugin.json · packages/ui）
@@ -14,21 +16,38 @@
 //   --yes              非交互环境跳过确认
 
 import { execSync } from "node:child_process";
-import { readdir, realpath, stat } from "node:fs/promises";
+import { readdir, realpath, stat, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { AGENTS, AGENT_NAMES, detectAgentClis, statusAgents, syncAgents } from "./lib/agents.mjs";
 import { parseArgs } from "./lib/cli.mjs";
 import { loadConfig } from "./lib/config.mjs";
+import { addPlatforms, readRawConfig, removePlatforms, getEnabledPlatforms } from "./platforms.mjs";
+import { normalizePlatforms } from "./lib/platforms.mjs";
 import { installToolkit, extraSkills } from "./lib/install.mjs";
 import { checkTiers } from "./check-tiers.mjs";
 
 const TOOLKIT = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 const USAGE = `ui-flow init —— 一键在目标仓库激活 ui-flow
-  npx github:vince6799/ui-flow init [--target <dir>] [--agents claude,pi,codex,cursor] [--copy] [--force] [--status]`;
+  ui-flow init [--target <dir>] [--platforms web,macos] [--agents claude,pi,codex,cursor] [--copy] [--force] [--status]
+  ui-flow platforms list | add <p1,p2> | remove <p1,p2>
+  （全局安装：npm install -g github:vince6799/ui-flow；或 npx github:vince6799/ui-flow init …）`;
 
 const args = parseArgs(process.argv.slice(2));
 const [sub] = args._;
+
+// 校验 --platforms
+let requestedPlatforms = null;
+if (args.platforms !== undefined) {
+  const np = normalizePlatforms(args.platforms);
+  if (!np.ok) {
+    console.error(`✗ --platforms 非法：${np.error}`);
+    process.exit(2);
+  }
+  requestedPlatforms = np.platforms;
+}
+
+
 if (args.help || args.h || sub === "help") {
   console.log(USAGE);
   process.exit(0);
@@ -59,12 +78,40 @@ try {
   console.warn(`! ${target} 不是 git 仓库；建议在仓库根目录运行（继续，但 CI/门禁需要 git）`);
 }
 
+// platforms 子命令直接把剩余参数交给 platforms.mjs 逻辑实现
+if (args._[0] === "platforms") {
+  const [, action, value] = args._;
+  if (action === "list") {
+    const enabled = await getEnabledPlatforms(target);
+    console.log(`已启用平台：${enabled.join(", ")}`);
+    console.log(`可用平台：${["web","macos","windows","linux","android","ios"].join(", ")}`);
+    process.exit(0);
+  }
+  try {
+    if (action === "add") {
+      const r = await addPlatforms(target, value);
+      console.log(`✓ 已启用平台：${r.enabled.join(", ")}${r.added.length ? `（新增：${r.added.join(", ")}）` : "（无变化）"}`);
+    } else if (action === "remove") {
+      const r = await removePlatforms(target, value);
+      console.log(`✓ 已启用平台：${r.enabled.join(", ")}（移除：${r.removed.join(", ")}）`);
+    } else {
+      console.log(USAGE);
+      process.exit(action ? 2 : 0);
+    }
+    process.exit(0);
+  } catch (e) {
+    console.error(`✗ ${e.message}`);
+    process.exit(1);
+  }
+}
+
 // 2. 状态模式
 if (args.status || sub === "status") {
   const s = await statusAgents(target);
   const installed = !!(await stat(path.join(target, "ui-flow.config.json")).catch(() => null));
   console.log(`ui-flow status — ${target}`);
   console.log(`  安装：${installed ? "ui-flow.config.json ✓" : "未安装"} · skills ${s.skills} 个`);
+  if (installed) { const plats = await getEnabledPlatforms(target); console.log(`  启用平台：${plats.join(", ")}`); }
   for (const [key, e] of Object.entries(s.entries)) {
     console.log(`  ${e.label.padEnd(12)} ${e.path.padEnd(18)} ${e.enabled === false ? "— 未启用" : e.ok ? "✓" : "✗"} ${e.enabled === false ? "" : e.count}`);
   }
@@ -104,11 +151,24 @@ if (!syncOnly) {
   console.log("ℹ sync 模式：跳过安装，只同步入口");
 }
 
+// 3.5 写入启用平台（--platforms 指定；未指定且配置里没有则默认 web）
+if (!isSelf) {
+  const cfgFile = path.join(target, "ui-flow.config.json");
+  try {
+    const raw = JSON.parse(await readFile(cfgFile, "utf8"));
+    if (requestedPlatforms) raw.enabledPlatforms = requestedPlatforms;
+    else if (!Array.isArray(raw.enabledPlatforms) || raw.enabledPlatforms.length === 0) raw.enabledPlatforms = ["web"];
+    await writeFile(cfgFile, JSON.stringify(raw, null, 2) + "\n");
+  } catch {}
+}
+
 // 4. 生成入口 + 校验
 const sync = await syncAgents(target, { copy: !!args.copy, agents });
 const lines = [];
 for (const key of agents) lines.push(`${AGENTS[key].label} → ${AGENTS[key].dir ?? AGENTS[key].file}`);
 console.log(`✓ 入口：${lines.join(" · ")}${args.copy ? "（副本模式）" : ""}`);
+const enabledPlats = await getEnabledPlatforms(target);
+console.log(`✓ 启用平台：${enabledPlats.join(", ")}（补充：ui-flow platforms add <platform>）`);
 
 const forks = sync.problems;
 const tiers = await checkTiers(target, await loadConfig(target));
@@ -125,6 +185,7 @@ console.log(`
   2. GitHub：创建标签 design-tokens、ui-infra；main 分支保护要求检查 "Gate & static checks"
   3. 把 .github/CODEOWNERS 中的 @your-org/... 换成真实团队
   4. 开始：bash scripts/worktree.sh <feature>   →   node scripts/gate.mjs init --feature <feature>
+  5. 补充平台：ui-flow platforms add <macos|windows|linux|android|ios>
   文档：docs/ui-flow/getting-started.md`);
 if (forks.length) {
   console.error(`\n✗ 入口校验未通过：\n    ${forks.join("\n    ")}`);

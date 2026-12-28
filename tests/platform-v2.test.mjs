@@ -10,6 +10,7 @@ import { migrateRepo } from "../scripts/migrate-v2.mjs";
 import { renderTokens, checkTokens, writeTokens, loadTokensJson } from "../scripts/gen-tokens.mjs";
 import { loadConfig } from "../scripts/lib/config.mjs";
 import { PLATFORMS, defaultPlatformConfig } from "../scripts/lib/platforms.mjs";
+import { addPlatforms } from "../scripts/platforms.mjs";
 
 const HUMAN = { actorType: "human", by: "张三" };
 const V = (id, platform, feature = "demo") => ({
@@ -87,11 +88,17 @@ test("gate.mjs ready：platforms 来自 brief；目录布局 ui/<platform>/V<n> 
   assert.equal(gate(["init", "--feature", "two-plat"], { root }).status, 0);
   await writeDesignDirection(root, "two-plat");
 
-  // 只有 web 变体 → 缺 macos 拒绝
+  // 只有 web 变体，且 macos 尚未启用 → 提示先 platforms add
   await writeVariants(root, "two-plat", { id: "V1", platform: "web" });
   let r = gate(["ready", "--feature", "two-plat", "--variants", "specs/two-plat/variants.json"], { root });
   assert.notEqual(r.status, 0);
-  assert.ok(r.stderr.includes("PLATFORM_VARIANT_MISSING") || r.stderr.includes("macos"), r.stderr);
+  assert.ok(r.stderr.includes("尚未在本仓库启用") && r.stderr.includes("platforms add macos"), r.stderr);
+
+  // 启用 macos 后：仍缺 macos 变体 → PLATFORM_VARIANT_MISSING
+  await addPlatforms(root, "macos");
+  r = gate(["ready", "--feature", "two-plat", "--variants", "specs/two-plat/variants.json"], { root });
+  assert.notEqual(r.status, 0);
+  assert.ok(r.stderr.includes("PLATFORM_VARIANT_MISSING"), r.stderr);
 
   // 补 macos V2 → ready 成功
   await writeVariants(root, "two-plat", { id: "V2", platform: "macos", append: true });

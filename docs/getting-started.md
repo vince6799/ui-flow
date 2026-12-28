@@ -11,20 +11,27 @@
 ui-flow 是 **UI 开发 workflow**，必须先在**执行 UI 开发的仓库**中初始化它（工具包仓库不是 UI 开发仓库，不需要也不应该在工具包仓库里初始化）。未初始化时 `gate.mjs`、`ui-flow-check.mjs` 会拒绝运行并打印初始化命令。
 
 ```bash
+# 一次性全局安装（之后在任何 UI 开发仓库直接用 `ui-flow`）
+npm install -g github:vince6799/ui-flow
+
 cd /path/to/your-ui-repo                  # 执行 UI 开发的仓库根目录（git 子目录会自动提升到仓库根）
-npx github:vince6799/ui-flow init          # 安装 + 生成 Claude Code / Pi / Codex / Cursor 入口 + 校验
-npx github:vince6799/ui-flow init --status # 查看状态
+ui-flow init --platforms web,macos         # 安装 + 生成入口 + 指定要支持的平台（不指定默认 web）
+ui-flow init --status                      # 查看安装、启用平台与入口状态
+ui-flow platforms add android,ios          # 后期补充要支持的平台（list / remove 同理）
 ```
+
+全局安装后的命令等价于 `npx github:vince6799/ui-flow <子命令>`，也等于克隆工具包后的 `node <toolkit>/scripts/init.mjs <子命令>`。常用子命令：`init` · `init --status` · `platforms list|add|remove`。
 
 已克隆本工具包时等价于 `node /path/to/ui-flow/scripts/init.mjs --target .`。常用选项：
 
 | 选项 | 作用 |
 |------|------|
+| `--platforms web,macos,windows,linux,android,ios` | 初始化时指定本仓库支持/启用的平台（默认 `web`）；写入 `ui-flow.config.json#enabledPlatforms`，后续可用 `ui-flow platforms add <p>` 补充 |
 | `--agents claude,pi,codex,cursor` | 只生成指定入口（AGENTS.md 作为硬规则索引始终生成） |
 | `--copy` | 用整目录副本代替软链接（Windows）；校验按内容比对 |
 | `--force` | 覆盖目标仓库拥有的文件（配置、令牌、CODEOWNERS、plugin.json、packages/ui） |
 | `--yes` | 非交互环境跳过「已安装，继续？」确认 |
-| 子命令 `sync` / `status` | 只重新生成入口 / 只查看状态 |
+| 子命令 `sync` / `status` / `platforms` | 只重新生成入口 / 只查看状态 / 管理启用平台（`platforms list|add|remove`） |
 
 重复执行是幂等的：工具包文件始终更新到最新，目标仓库拥有的文件默认保留。
 
@@ -93,7 +100,7 @@ cd ../<repo>-wt/order-list
 
 ### 2.3 协议 v2.0 速览（多平台）
 
-- `brief.md` frontmatter 必填 `platforms: [web]`（可选 `web|macos|windows|linux|android|ios`，多平台数组）。
+- `brief.md` frontmatter 必填 `platforms: [web]`（可选 `web|macos|windows|linux|android|ios`，多平台数组）；所用平台必须已在 `ui-flow.config.json#enabledPlatforms` 启用（否则 `gate.mjs ready` 与 CI 拒绝，提示 `ui-flow platforms add <p>`）。
 - 变体目录 `features/<feature>/ui/<platform>/V<n>`，四态截图 `specs/<feature>/previews/<platform>/V<n>-<state>.png`；跨平台共享放 `ui/_shared/`。
 - **D3=B 拆 feature**：每个平台独立 feature（`orders-web` / `orders-macos` / `orders-android`），brief 互相引用；各自 `gate.json` 独立审批/打回。
 - 集成清单用 `view_locks{<platform>: path}` + `view_verified{<platform>: true}`（取代 `dom_lock_path/dom_verified`），每个声明平台必须齐全。

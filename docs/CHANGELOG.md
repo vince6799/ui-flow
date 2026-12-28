@@ -31,6 +31,13 @@
 ### 配置模型
 - `ui-flow.config.json#platforms`：每个平台的 `stack` / `uiPackage` / `tierDirs` / `bannedImports` / `importPatterns` / `previewAdapter` / `viewLockKey`；`protocol_version: 2`；六个平台默认值内建。
 
+### 全局安装与平台启用管理
+- 全局安装：`npm install -g github:vince6799/ui-flow` → `ui-flow init --platforms web,macos`；也可用 `npx github:vince6799/ui-flow init …`。
+- `init --platforms <list>`：初始化时指定本仓库启用的平台（默认 `web`），写入 `ui-flow.config.json#enabledPlatforms`；每个启用平台的 `platforms.<p>` 配置条目自动补齐。
+- 新命令 `ui-flow platforms list | add <p1,p2> | remove <p1,p2>`（`scripts/platforms.mjs`，bin `ui-flow-platforms`，`npm run platforms`）：后期补充或收敛要支持的平台；不能清空（至少保留一个）。
+- 门禁与 CI：`gate.mjs ready` 拒绝未启用平台并提示 `platforms add <p>`；`ui-flow-check` 新增 `platforms` 步骤（gate 平台必须 ⊆ enabledPlatforms）。
+- 测试：`tests/platforms-cli.test.mjs`（4 例，含 `npm pack` → `npm install -g --prefix` 全局安装冒烟）。
+
 ### 测试
 - `tests/platform-v2.test.mjs`（7 例）：brief platforms lint、多平台状态机、gate.mjs ready 平台校验、migrate-v2（dry-run/真实/幂等）、tokens 生成与漂移检测、config 平台模型。总计 58 个用例通过。
 

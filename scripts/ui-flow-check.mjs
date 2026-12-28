@@ -8,6 +8,7 @@ import { checkBoundaries, gitChangedFiles } from "./check-boundaries.mjs";
 import { checkToolkitScope } from "./check-scope.mjs";
 import { checkAuditReportFile, checkDesignDirectionFile } from "./lib/contracts.mjs";
 import { checkTokens } from "./gen-tokens.mjs";
+import { PLATFORMS } from "./lib/platforms.mjs";
 import { checkTiers } from "./check-tiers.mjs";
 import { scanImports } from "./scan-imports.mjs";
 import { lintBrief } from "./lib/brief.mjs";
@@ -76,6 +77,24 @@ await step("imports", async () => scanImports(root, cfg));
 await step("tiers", async () => {
   const r = await checkTiers(root, cfg);
   return { ...r, summary: `Tier1=${r.tiers[1]} Tier2=${r.tiers[2]} Tier3=${r.tiers[3]}` };
+});
+
+await step("platforms", async () => {
+  const violations = [];
+  const enabled = Array.isArray(cfg.enabledPlatforms) && cfg.enabledPlatforms.length ? cfg.enabledPlatforms : ["web"];
+  const unknown = enabled.filter((p) => !PLATFORMS.includes(p));
+  if (unknown.length) violations.push(`ui-flow.config.json#enabledPlatforms 含未知平台：${unknown.join(", ")}`);
+  for (const f of await listSpecDirs()) {
+    const gateFile = path.join(root, cfg.specsDir, f, "gate.json");
+    if (!isFile(gateFile)) continue;
+    try {
+      const gate = JSON.parse(await readFile(gateFile, "utf8"));
+      for (const p of gate.platforms ?? []) {
+        if (!enabled.includes(p)) violations.push(`${cfg.specsDir}/${f}/gate.json: 平台 ${p} 未在 enabledPlatforms 中启用（ui-flow platforms add ${p}）`);
+      }
+    } catch {}
+  }
+  return { ok: violations.length === 0, summary: `启用：${enabled.join(", ")}`, violations };
 });
 
 await step("tokens", async () => {

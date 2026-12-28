@@ -2,7 +2,8 @@
 
 > v1.0.0 已交付（见 `docs/CHANGELOG.md`）。本版为 **v1.1 增量**：新增审美与审计两个 Skill、多 Agent 入口防分叉、一键 `init`，对应任务与验收标准以【v1.1】标注。
 > **v2.0 多平台扩展（M6–M9）仅规划、未实施**：在 web 之上增加 desktop（macOS / Windows / Linux）与 mobile（Android / iOS）UI 流程支持，以【v2.0】标注。设计原则不变：同一套 brief → design-direction → 变体 → 审计 → 人工门禁 → API 接入，同一套门禁状态机与 Tier 1→2→3 隔离规则，只是增加「平台轴」。
-> **v2.1 交互门户（M10）仅规划、未实施**：新增 Server Web 页面，提供 ui-flow 的完整交互过程（review UI 与 approve/reject）；以【v2.1】标注。
+> **v2.1 交互门户（M10）已交付**：Server Web 页面（review UI 与 approve/reject）。
+> **v2.2 决策记录（M11）仅规划**：**整个开发过程必须遵循 ADR（Architecture Decision Record）**——架构性变更「决策先行」（Proposed → 评审 → Accepted → 实现），并纳入 CI 校验；以【v2.2】标注。
 > 路径约定：Plan 中的 `.skills/` 即仓库单一事实源 `skills/<name>/SKILL.md`；`.claude/skills`、`.agents/skills`、`.cursor/rules`、`AGENTS.md` 均为薄引用（见 §2 M4）。
 
 本计划只规划**工作流引擎、Skills 规范、门禁协议与自动化校验**的开发与迭代（不包含业务功能页面开发），目标是交付一套可复用、可测试、可支持多人并发的 Agent UI 工作流包。
@@ -25,6 +26,7 @@
 - 【v2.0】**平台隔离底座**：每个技术栈一个包（web `packages/ui` 不变；新增 `packages/ui-desktop` / `packages/ui-mobile` 或按原生平台拆包），各自遵循 Tier 1（设计系统原生实现）/ Tier 2（第三方库经适配器隔离）/ Tier 3（Tonic 风格自建）；`tiers.json` 与导入扫描按平台配置。
 - 【v2.0】**平台中立令牌**：`design/tokens.css` 升级为 `design/tokens.json` 单一来源，生成 CSS / SwiftUI Asset Catalog / Compose Theme / WinUI Resource 等产物，CI 校验生成物与源一致。
 - 【v2.0】**平台工具链**：`scripts/capture-previews.mjs`（按平台采集四态截图）、`view-lock.<platform>.json`（替代 web 专属的 `dom-lock.json`）、按平台的审计参考与度量方法。
+- 【v2.2】**ADR（Architecture Decision Record）**：仓库 `docs/adr/`（编号 `NNNN-<slug>.md` + `_template.md` + `README.md` 索引）；记录全部架构性决策（协议/Schema、状态机、门禁与边界规则、Tier 规则、平台栈、令牌机制、Skill 契约、CI 架构、门户安全模型等）；**整个开发过程遵循 ADR**：变更涉及上述领域时必须先提交 ADR（Proposed）→ 评审 → 合入时 Accepted → 再实现；被替代的 ADR 标记 `superseded` 并交叉引用；`scripts/check-adr.mjs`（CI `adr` 步骤）校验格式/编号/索引/替代链，以及对受保护路径的变更是否同时带 ADR。
 - 【v2.1】**Server Web 页面（review UI + approve）**：`scripts/server.mjs`（零依赖 Node HTTP，`ui-flow serve`）+ 单页前端（`web/` 目录）；浏览 feature/brief/design-direction/变体四态截图/audit-report/checklist，并在页面上完成 **人工 review → approve / reject**；写入复用 `scripts/lib/state-machine.mjs`（与 CLI 同一状态机、同一记录格式）；审批必须由人本机交互确认，Agent 不得自助审批。
 
 ---
@@ -118,6 +120,18 @@
 - [x] **测试 `tests/server.test.mjs`（临时仓库 + 随机端口）**：列表/详情 API；无 token 401；缺人工确认字段 403；approve 在有 blocker 且无 waiver 时 400；reject 原因过短 400；`--purge` 删除已登记的 `api/` 文件；并发两个 approve 请求串行化且 gate `history` 无重复；与 CLI approve 的结果字段逐项一致（同一状态机）；启动不引入 `node_modules` 依赖。
 - [x] **文档**：`docs/ui-flow/server.md`（启动、端口、token、局域网共享 `--host` 的风险提示与禁用场景）；README 命令表；getting-started 增加「Web 审批」与「CLI 审批」等价的流程；troubleshooting（token 失效、端口占用、写入被拒、403/400）；CHANGELOG。
 
+
+### 【v2.2 仅规划】M11：ADR 决策记录体系 —— 整个开发过程遵循 ADR（Day 26–27）
+- [ ] **ADR 目录与模板**：`docs/adr/` —— `_template.md`（frontmatter：`adr` 编号、`title`、`status: proposed|accepted|rejected|superseded|deprecated`、`date`、`deciders`、`supersedes`/`superseded_by`、`related`（PLAN milestone / specs 章节 / PR）；正文：背景与问题、约束、候选方案（≥2，含被拒方案及原因）、决策、后果（正面/负面/风险）、迁移与兼容、回滚方式）。
+- [ ] **ADR 索引**：`docs/adr/README.md` 自动或手工维护编号、标题、状态、日期、关联里程碑；CI 校验索引与文件一致。
+- [ ] **必须写 ADR 的变更范围（全开发过程）**：协议与 Schema（`brief_version` / `gate.schema_version` / `tiers.json` / frontmatter）；状态机跃迁；门禁与目录边界规则 R1–R9；组件三级 Tier 与隔离策略；平台启用/待办任务与全局安装机制；令牌（`tokens.json`）单一来源与生成器；Skill 输入输出契约与接入关系；CI 工作流与检查架构；Server Web 门户及审批安全模型；或任何「难以回退 / 跨模块」的决定。—— 写 ADR 是**实现的前置**：Proposed ADR 评审通过后转 Accepted 才写代码。
+- [ ] **回填历史 ADR（已交付部分）**：为已落地决策补建 ADR 并标注 retrospective —— 建议条目：`0001` 门禁状态机与目录边界；`0002` 组件三级隔离（Tonic → AntD 适配器 → 自建）；`0003` 全局安装 `init` 与平台启用/待办任务；`0004` 协议 v2.0 多平台与 D1–D4 决策（Tauri / RN / 拆 feature）；`0005` 设计令牌单一来源与生成器；`0006` 输出契约（design-direction / audit-report）与 waiver；`0007` Server Web 门户与防 Agent 自助审批；`0008` 工具包仓库边界（方式 B）与 ADR 制度本身。
+- [ ] **流程约束**：PR 模板增加「ADR」勾选与链接；`CODEOWNERS` 覆盖 `docs/adr/`；ADR 状态流转（proposed → accepted / rejected；accepted → superseded 由新 ADR 引用）；已在 PLAN/README 中引用的关键决策必须有 ADR 链接。
+- [ ] **校验脚本 `scripts/check-adr.mjs`**（CI `ui-flow-check` 新增 `adr` 步骤）：文件命名 `NNNN-<slug>.md` 且编号连续不重复；必填字段完整；`status` 合法；`accepted` 需 `date`；`superseded` 必须有存在的 `superseded_by` 且被指向 ADR 回引 `supersedes`；索引与目录一致；`git diff` 涉及受保护/架构路径（`specs/_schemas/**`、`scripts/lib/state-machine.mjs`、`scripts/lib/approve.mjs`、`skills/**`、`scripts/check-boundaries.mjs`、`.github/workflows/**`、`design/tokens.json`、`ui-flow.config.json` 等）时要求同一批变更包含新增/修改的 ADR 文件（或 PR 带 `adr-not-needed` 标签并说明理由）；ADR 正文需含 ≥2 个候选方案。
+- [ ] **AGENTS.md / CLAUDE.md / skills 协作约束**：硬规则新增「架构性变更先写 ADR（Proposed → Accepted → 实现）；不得跳过 ADR 直接改协议/门禁」；Agent 起草 ADR 时不得自评为 Accepted（Accepted 由人工评审后设置，类比 approve 的人工属性）。
+- [ ] **测试 `tests/adr.test.mjs`**：模板/编号/索引一致性；superseded 链；候选方案不足 2 个被拒；受保护路径变更无 ADR 时 CI 步骤失败、带 `adr-not-needed` 放行；历史回填 ADR 全部通过校验。
+- [ ] **文档**：`docs/adr/README.md`（流程 SOP + 何时需要 ADR 的速查表 + 状态流转图）；`docs/CHANGELOG.md` 记录 2.2.0；README 增加 ADR 章节与命令。
+
 ---
 
 ## 3. 验收标准（Skill/工作流级）
@@ -136,6 +150,8 @@
 12. 【v2.0】**令牌单一来源**：`design/tokens.json` 是唯一真源，各平台生成物与之一致，否则 CI 失败。
 13. 【v2.1】**Web 门户闭环**：通过 Server Web 页面可完整走完「浏览 feature → 审阅 brief/调子/四态截图/审计 → approve 或 reject → `gate.json` 更新」；approve/reject 必须带人工确认字段与本机 token；与 CLI 审批产生的 `gate.json` 字段（state、approvals/rejections、history、audit_waiver）逐项一致。
 14. 【v2.1】**审批防绕过**：无 token → 401；缺交互确认 → 403；blocker 无 waiver → 400；Agent 名 `--by` 拒绝；server 只监听 127.0.0.1（除显式 `--host` 且打印风险提示）；仅写 `specs/<feature>/gate.json`；零新增运行时依赖。
+15. 【v2.2】**ADR 全程遵循**：100% 的架构性变更（协议 Schema、状态机、门禁规则、Tier 规则、平台栈、令牌、Skill 契约、CI 架构、门户安全模型）在实现前有对应 ADR（Proposed → Accepted），PR 中附 ADR 链接；回填 ADR 覆盖已交付关键决策（0001–0008）。
+16. 【v2.2】**ADR 校验有效**：`adr` 检查步骤 100% 拦截：编号不连续/重复、缺必填字段、候选方案 <2、索引不一致、`superseded` 断链、受保护路径变更无 ADR 且无 `adr-not-needed` 标签；`accepted` 不可由 Agent 自动设置。
 
 ---
 
@@ -157,6 +173,9 @@
 - 【v2.1】**并发写 gate.json**：server 侧文件锁串行化写入；写前重新读取并执行状态机校验；冲突返回 409 并提示刷新重试。
 - 【v2.1】**门户与 CLI 双实现漂移**：把 approve/reject 逻辑抽到 `scripts/lib/approve.mjs` 单一实现，CLI 与 server 共用；测试校验两条路径结果一致。
 - 【v2.1】**只读不改业务**：server 权限白名单只含 `specs/<feature>/gate.json`；拒绝任何写 `features/**` / `packages/ui/**` / `design/**` 的端点。
+- 【v2.2】**ADR 流于形式**：模板强制「候选方案 ≥2 含被拒原因 + 后果 + 回滚」，校验拦截空泛 ADR；评审由 CODEOWNERS 负责，Accepted 必须人工设置（类比审批的人工属性）。
+- 【v2.2】**ADR 过期/断链**：`superseded` 必须指向存在的新 ADR 并双向引用，`check-adr` 在 CI 强制；索引自动校验同步。
+- 【v2.2】**过度官僚拖慢小改动**：允许 `adr-not-needed` 标签（在 PR 说明理由）放行非架构性变更；速查表明确哪些路径触发 ADR 要求。
 
 ---
 
@@ -189,6 +208,7 @@
 - [ ] M8 六个 Skill 的平台化（正文不增长，平台细节入 `references/platforms/<p>.md`）、`capture-previews.mjs`、按平台 CI
 - [ ] M9 多平台并发/一致性测试、平台文档、CHANGELOG 2.0.0
 - [x] M10（v2.1）Server Web 页面：`scripts/server.mjs` + `web/` 单页（feature 列表 / brief / 调子 / 四态对照 / 审计 / checklist）+ approve/reject 面板 + 一次性 token 防 Agent 自助审批 + `scripts/lib/approve.mjs` 共用状态机 + `tests/server.test.mjs` + 文档
+- [ ] M11（v2.2 仅规划）ADR 决策记录体系：`docs/adr/`（`_template.md` + `README.md` 索引）+ 回填历史 ADR 0001–0008 + `scripts/check-adr.mjs`（CI `adr` 步骤）+ 受保护路径变更强制 ADR（或 `adr-not-needed`）+ PR 模板/CODEOWNERS/AGENTS 硬规则 + `tests/adr.test.mjs` + 文档；**整个开发过程遵循 ADR（Proposed → Accepted → 实现）**
 
 ---
 

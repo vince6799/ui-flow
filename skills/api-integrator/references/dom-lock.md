@@ -1,12 +1,13 @@
-# DOM / 布局锁（api-integrator）
+# 视图锁（v2.0：`view-lock.<platform>.json`；web 键为 `data-testid`）
 
 目的：接入 API 前后，已审批变体的结构与布局不能变化。
 
-## dom-lock.json
+## view-lock.<platform>.json（web 示例）
 
 ```json
 {
   "schema_version": 1,
+  "platform": "web",
   "variant": "V2",
   "locked_at": "2025-01-02T03:04:05Z",
   "source": "features/<f>/ui/V2/index.tsx",

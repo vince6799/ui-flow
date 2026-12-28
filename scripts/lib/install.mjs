@@ -19,6 +19,8 @@ export const MANAGED = Object.freeze([
 
 export const OWNED = Object.freeze([
   { from: "ui-flow.config.json", to: "ui-flow.config.json" },
+  { from: "design/tokens.json", to: "design/tokens.json" },
+  { from: "design/generated", to: "design/generated", dir: true },
   { from: "design/tokens.css", to: "design/tokens.css" },
   { from: ".github/CODEOWNERS", to: ".github/CODEOWNERS" },
   { from: ".claude-plugin/plugin.json", to: ".claude-plugin/plugin.json" },

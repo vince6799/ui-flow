@@ -5,12 +5,16 @@
 目录约定（在接入的业务仓库根目录下）：
 
 ```
-specs/<feature>/            brief.md · gate.json · checklist.md · variants.json · previews/ · api-map.json · dom-lock.json
-features/<feature>/ui/V<n>  变体代码（仅 Mock，禁止 api/）
-features/<feature>/api/     仅在 ui_approved === true 后允许出现
-packages/ui/                隔离底座（tonic/ · antd/ · custom/ · tiers.json）
-design/tokens.css           全局设计令牌，受保护
+specs/<feature>/            brief.md · gate.json · design-direction.md · audit-report.json · checklist.md · variants.json
+specs/<feature>/previews/<platform>/V<n>-{empty,loading,error,success}.png
+features/<feature>/ui/<platform>/V<n>   变体代码（仅 Mock，禁止 api/）；平台：web|macos|windows|linux|android|ios
+features/<feature>/ui/_shared/          跨平台共享代码（不是变体，不出截图/审计）
+features/<feature>/api/                 仅在 ui_approved === true 后允许出现
+packages/ui/                隔离底座（Tier 1 tonic/ · Tier 2 antd/ · Tier 3 custom/ · tiers.json）
+design/tokens.json          设计令牌唯一来源（生成 tokens.css 与各平台产物），受保护
 api/                        后端接口，受门禁保护
+
+> 协议版本：**v2.0**（gate 的 `schema_version: 2`；brief frontmatter 新增 `platforms`）。v1 → v2 迁移：`node scripts/migrate-v2.mjs`。
 ```
 
 ---
@@ -22,7 +26,8 @@ api/                        后端接口，受门禁保护
 | 字段 | 取值 | 说明 |
 |------|------|------|
 | `brief_version` | `1` | 协议版本 |
-| `feature` | kebab-case slug | 必须等于目录名 |
+| `feature` | kebab-case slug | 必须等于目录名；D3=B 按平台拆 feature 时命名 `<feature>-<platform>` |
+| `platforms` | 数组：`web` `macos` `windows` `linux` `android` `ios` 的非空子集 | **必填**，数组语法 `platforms: [web]`；D3=B 时通常单平台；`gate.json` 的 `platforms[]` 来自这里 |
 | `status` | `draft` / `grilling` / `ready` | 只有 `ready` 才能进入变体阶段 |
 | `grill_rounds` | `0`–`2` | 已消耗的拷问轮数，**硬上限 2** |
 | `created` / `updated` | `YYYY-MM-DD` | 便于 Diff 审阅 |
@@ -64,7 +69,7 @@ api/                        后端接口，受门禁保护
 |------|------|---------------|
 | `draft` | brief 存在，变体未就绪或已被打回 | `false` |
 | `ui_ready` | 变体 + 四态截图 + checklist 就绪，等待人工 | `false` |
-| `ui_approved` | 人工已审批某个变体，API 阶段解锁 | `true` |
+| `ui_approved` | 人工已审批某个变体，API 阶段解锁（D3=B：每个 platform feature 独立审批，不做 per-platform 审批） | `true` |
 | `api_integrated` | API 已接入且 DOM 锁校验通过 | `true` |
 
 **不变量**：`ui_approved === true` ⇔ `state ∈ {ui_approved, api_integrated}`。
@@ -76,13 +81,22 @@ api/                        后端接口，受门禁保护
 | `draft` | `ready` | `ui_ready` | `variants ≥ 1`，每个变体四态截图文件存在，`brief.md` lint 通过 |
 | `ui_ready` | `approve` | `ui_approved` | 人工记录（`role=human`，`by` 非 Agent 名），`variant_id` 存在 |
 | `ui_ready` | `reject` | `draft` | 人工记录 + `reason ≥ 8 字` |
-| `ui_approved` | `integrate` | `api_integrated` | `dom_verified=true`，`conflicts=[]`，`files ≥ 1` |
+| `ui_approved` | `integrate` | `api_integrated` | 每个声明平台 `view_verified[p]=true` 且 `view_locks[p]` 存在，`conflicts=[]`，`files ≥ 1` |
 | `ui_approved` | `reject` | `draft` | 同上；同时清空 `api_integration` |
 | `api_integrated` | `reject` | `draft` | 同上；**并输出待清理的 `files` 清单**（`--purge` 删除） |
 | `api_integrated` | `reintegrate` | `ui_approved` | 人工记录；清空 `api_integration`，保留审批 |
 | `ui_approved` | `reintegrate` | `ui_approved` | 人工记录；空操作，仅写历史 |
 
 任何未列出的 (状态, 事件) 组合都是非法跃迁，CLI 以非零退出码拒绝并打印原因。
+
+### 2.2.1 v2.0 多平台字段与规则
+
+- `platforms[]`：`ready` 时从 `brief.md` frontmatter 同步并写入 `gate.json`；每个声明平台必须有 ≥1 个对应 `variant.platform` 的变体，否则 `PLATFORM_VARIANT_MISSING`；变体的 `platform` 不在声明集合内 → `VARIANT_PLATFORM_UNDECLARED`。
+- `variants[].platform` 必填；`path` 必须是 `features/<feature>/ui/<platform>/V<n>`；四态截图在 `specs/<feature>/previews/<platform>/`。
+- `approvals[].platform` 由状态机填入被审批变体的平台（Schema 允许旧记录省略）。
+- `api_integration.view_locks{<platform>: path}` 与 `view_verified{<platform>: boolean}` 取代 `dom_lock_path` / `dom_verified`；集成时必须覆盖 `platforms[]` 中每个平台且 `view_verified[p] === true`（否则 `VIEW_LOCK_MISSING` / `PLATFORM_VIEW_UNVERIFIED`）。
+- `history` 允许 `migrate` 事件（`from === to`，仅标记 v1→v2 迁移）。
+- **D3=B 拆分**：每个平台独立 feature（`orders-web` / `orders-macos` / `orders-android`），brief 互相引用（`related: ...` 记入 §2/§7）；`features/<子feature>/api/` 按各自 gate 放行，打回只影响自身。
 
 ### 2.3 打回语义
 
@@ -115,7 +129,7 @@ api/                        后端接口，受门禁保护
 
 ## 3. 组件三级降级记录
 
-登记文件：`packages/ui/tiers.json`（Schema：`specs/_schemas/component-tier.schema.json`）。
+登记文件：`packages/ui/tiers.json`（Schema：`specs/_schemas/component-tier.schema.json`）。v2.0：新增 `platform` 字段（`web | macos | windows | linux | android | ios`）；各平台包 `packages/ui-desktop`（D1=Tauri，`@ui-flow/ui-desktop`）与 `packages/ui-mobile`（D2=React Native，`@ui-flow/ui-mobile`）各自 `src/{tonic,adapters,custom}` 三层；令牌来自 `design/tokens.json` 生成的各平台产物。
 
 | Tier | 含义 | 目录 | 登记要求 |
 |------|------|------|----------|

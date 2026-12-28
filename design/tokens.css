@@ -1,11 +1,8 @@
-/* ui-flow 设计令牌 —— 全局唯一的设计变量来源。
- * 受保护：任何修改需要 PR 带 design-tokens 标签，并由基础设施负责人审批（.github/CODEOWNERS）。
- * 业务代码与 packages/ui 只允许引用这些变量，不得硬编码颜色/间距。
- * Tonic UI v3 的主题变量在 packages/ui/src/tonic/theme.ts 中映射到这些令牌。
+/* ui-flow 设计令牌 —— 由 design/tokens.json 生成，请勿手改；修改令牌请编辑 design/tokens.json 后运行 node scripts/gen-tokens.mjs
+ * 受保护：任何修改需要 PR 带 design-tokens 标签（.github/CODEOWNERS）。
  */
 
 :root {
-  /* 色板：品牌与语义 */
   --uiflow-color-primary: #2f6fed;
   --uiflow-color-primary-hover: #1d5ad6;
   --uiflow-color-primary-active: #174bb3;
@@ -18,31 +15,23 @@
   --uiflow-color-warning: #d97706;
   --uiflow-color-danger: #dc2626;
   --uiflow-color-focus: #93c5fd;
-
-  /* 间距：4px 基准 */
   --uiflow-space-1: 4px;
   --uiflow-space-2: 8px;
   --uiflow-space-3: 12px;
   --uiflow-space-4: 16px;
   --uiflow-space-6: 24px;
   --uiflow-space-8: 32px;
-
-  /* 圆角与阴影 */
   --uiflow-radius-sm: 4px;
   --uiflow-radius-md: 6px;
   --uiflow-radius-lg: 8px;
   --uiflow-shadow-sm: 0 1px 2px rgb(0 0 0 / 6%);
   --uiflow-shadow-md: 0 4px 12px rgb(0 0 0 / 10%);
-
-  /* 字体 */
   --uiflow-font-family: "Inter", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   --uiflow-font-size-xs: 12px;
   --uiflow-font-size-sm: 13px;
   --uiflow-font-size-md: 14px;
   --uiflow-font-size-lg: 16px;
   --uiflow-line-height: 1.5;
-
-  /* 过渡 */
   --uiflow-transition-fast: 120ms ease-out;
   --uiflow-transition-base: 200ms ease-out;
 }

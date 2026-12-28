@@ -5,7 +5,7 @@ import { loadSchema } from "../scripts/lib/schema.mjs";
 import { createGate, transition, replayHistory, GateError, isApiAllowed, TRANSITIONS } from "../scripts/lib/state-machine.mjs";
 
 const HUMAN = { actorType: "human", by: "张三" };
-const V = (id = "V1", feature = "demo") => ({ id, title: `${id} layout`, path: `features/${feature}/ui/${id}`, four_states: Object.fromEntries(["empty", "loading", "error", "success"].map((s) => [s, `specs/${feature}/previews/${id}-${s}.png`])), checklist_ref: `specs/${feature}/checklist.md` });
+const V = (id = "V1", platform = "web", feature = "demo") => ({ id, platform, title: `${id} layout`, path: `features/${feature}/ui/${platform}/${id}`, four_states: Object.fromEntries(["empty", "loading", "error", "success"].map((s) => [s, `specs/${feature}/previews/${platform}/${id}-${s}.png`])), checklist_ref: `specs/${feature}/checklist.md` });
 
 test("迷你 Schema 校验器：type/required/enum/pattern/$ref/oneOf/if-then", async () => {
   const schema = {
@@ -38,7 +38,7 @@ test("createGate 初始形状合法，api 不允许", async () => {
 
 test("完整合法路径：draft → ui_ready → ui_approved → api_integrated", async () => {
   let g = createGate("demo");
-  const variant = { id: "V1", title: "Baseline", path: "features/demo/ui/V1", four_states: { empty: "specs/demo/previews/V1-empty.png", loading: "specs/demo/previews/V1-loading.png", error: "specs/demo/previews/V1-error.png", success: "specs/demo/previews/V1-success.png" }, checklist_ref: "specs/demo/checklist.md" };
+  const variant = V("V1");
 
   let r = await transition(g, "ready", { variants: [variant] });
   g = r.gate;
@@ -54,7 +54,7 @@ test("完整合法路径：draft → ui_ready → ui_approved → api_integrated
   assert.equal(g.approvals[0].id, "AP-001");
   assert.equal(g.approvals[0].role, "human");
 
-  const integration = { openapi_ref: "api/openapi.yaml#/x", dto_map_path: "specs/demo/api-map.json", dom_lock_path: "specs/demo/dom-lock.json", dom_verified: true, conflicts: [], files: ["features/demo/api/index.ts"], integrated_at: "2025-01-02T00:00:00Z" };
+  const integration = { openapi_ref: "api/openapi.yaml#/x", dto_map_path: "specs/demo/api-map.json", view_locks: { web: "specs/demo/view-lock.web.json" }, view_verified: { web: true }, conflicts: [], files: ["features/demo/api/index.ts"], integrated_at: "2025-01-02T00:00:00Z" };
   r = await transition(g, "integrate", { integration });
   g = r.gate;
   assert.equal(g.state, "api_integrated");
@@ -92,7 +92,7 @@ test("打回：ui_approved 重置、api_integration 清空并返回待清理文�
   let g = createGate("demo");
   g = (await transition(g, "ready", { variants: [V("V1")] })).gate;
   g = (await transition(g, "approve", { variant_id: "V1", by: "张三" }, HUMAN)).gate;
-  g = (await transition(g, "integrate", { integration: { openapi_ref: "api/openapi.yaml#/x", dto_map_path: "specs/demo/api-map.json", dom_lock_path: "specs/demo/dom-lock.json", dom_verified: true, conflicts: [], files: ["features/demo/api/a.ts", "features/demo/api/b.ts"], integrated_at: "2025-01-02T00:00:00Z" } })).gate;
+  g = (await transition(g, "integrate", { integration: { openapi_ref: "api/openapi.yaml#/x", dto_map_path: "specs/demo/api-map.json", view_locks: { web: "specs/demo/view-lock.web.json" }, view_verified: { web: true }, conflicts: [], files: ["features/demo/api/a.ts", "features/demo/api/b.ts"], integrated_at: "2025-01-02T00:00:00Z" } })).gate;
 
   const r = await transition(g, "reject", { by: "张三", reason: "接口缺少 owner 字段，列无法渲染" }, HUMAN);
   assert.equal(r.gate.state, "draft");
@@ -113,9 +113,11 @@ test("integrate 拒绝：conflicts 非空、dom 未校验、ui_approved=false", 
   let g = createGate("demo");
   g = (await transition(g, "ready", { variants: [V("V1")] })).gate;
   g = (await transition(g, "approve", { variant_id: "V1", by: "张三" }, HUMAN)).gate;
-  const base = { openapi_ref: "api/openapi.yaml#/x", dto_map_path: "specs/demo/api-map.json", dom_lock_path: "specs/demo/dom-lock.json", dom_verified: true, conflicts: [], files: ["features/demo/api/a.ts"], integrated_at: "2025-01-02T00:00:00Z" };
+  const base = { openapi_ref: "api/openapi.yaml#/x", dto_map_path: "specs/demo/api-map.json", view_locks: { web: "specs/demo/view-lock.web.json" }, view_verified: { web: true }, conflicts: [], files: ["features/demo/api/a.ts"], integrated_at: "2025-01-02T00:00:00Z" };
   await assert.rejects(transition(g, "integrate", { integration: { ...base, conflicts: ["cursor 分页 vs 页码"] } }), (e) => e.code === "HAS_CONFLICTS");
-  await assert.rejects(transition(g, "integrate", { integration: { ...base, dom_verified: false } }), (e) => e.code === "INVALID_INTEGRATION"); // schema const=true
+  await assert.rejects(transition(g, "integrate", { integration: { ...base, view_verified: { web: false } } }), (e) => e.code === "PLATFORM_VIEW_UNVERIFIED");
+  await assert.rejects(transition(g, "integrate", { integration: { ...base, view_locks: {}, view_verified: {} } }), (e) => e.code === "INVALID_INTEGRATION");
+  await assert.rejects(transition(g, "integrate", { integration: { ...base, view_locks: { macos: "specs/demo/view-lock.macos.json" }, view_verified: { macos: true } } }), (e) => e.code === "VIEW_LOCK_MISSING");
   await assert.rejects(transition(g, "integrate", { integration: { ...base, files: ["features/demo/ui/x.tsx"] } }), (e) => e.code === "INVALID_INTEGRATION");
   const hacked = { ...g, ui_approved: false };
   await assert.rejects(transition(hacked, "integrate", { integration: base }), (e) => e.code === "INVALID_GATE" || e.code.startsWith("INVARIANT"));

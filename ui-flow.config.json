@@ -3,14 +3,160 @@
   "uiPackageName": "@ui-flow/ui",
   "featuresDir": "features",
   "specsDir": "specs",
-  "apiDirs": ["api", "features/*/api"],
-  "apiExempt": ["api/_*", "features/_*"],
+  "apiDirs": [
+    "api",
+    "features/*/api"
+  ],
+  "apiExempt": [
+    "api/_*",
+    "features/_*"
+  ],
   "tokensFile": "design/tokens.css",
-  "protectedPaths": ["packages/ui/**", "design/tokens.css"],
-  "bannedImports": ["antd", "@ant-design/*", "tonic-ui", "@tonic-ui/*", "@ant-design/cssinjs"],
-  "agentNames": ["agent", "assistant", "bot", "ai", "claude", "codex", "cursor", "copilot", "pi", "glm", "gpt", "llm"],
+  "protectedPaths": [
+    "packages/ui/**",
+    "design/tokens.css"
+  ],
+  "bannedImports": [
+    "antd",
+    "@ant-design/*",
+    "tonic-ui",
+    "@tonic-ui/*",
+    "@ant-design/cssinjs"
+  ],
+  "agentNames": [
+    "agent",
+    "assistant",
+    "bot",
+    "ai",
+    "claude",
+    "codex",
+    "cursor",
+    "copilot",
+    "pi",
+    "glm",
+    "gpt",
+    "llm"
+  ],
   "labels": {
     "allowTokens": "design-tokens",
     "allowUiInfra": "ui-infra"
+  },
+  "protocol_version": 2,
+  "platforms": {
+    "web": {
+      "stack": "react-tonic",
+      "uiPackage": "@ui-flow/ui",
+      "tierDirs": {
+        "1": "packages/ui/src/tonic",
+        "2": "packages/ui/src/antd",
+        "3": "packages/ui/src/custom"
+      },
+      "bannedImports": [
+        "antd",
+        "@ant-design/*",
+        "tonic-ui",
+        "@tonic-ui/*",
+        "@ant-design/cssinjs"
+      ],
+      "importPatterns": [
+        "import",
+        "require",
+        "export"
+      ],
+      "previewAdapter": "playwright",
+      "viewLockKey": "testid"
+    },
+    "macos": {
+      "stack": "tauri",
+      "uiPackage": "@ui-flow/ui-desktop",
+      "tierDirs": {
+        "1": "packages/ui-desktop/src/tonic",
+        "2": "packages/ui-desktop/src/adapters",
+        "3": "packages/ui-desktop/src/custom"
+      },
+      "bannedImports": [
+        "@tauri-apps/api",
+        "@fluentui/*"
+      ],
+      "importPatterns": [
+        "import"
+      ],
+      "previewAdapter": "tauri-driver",
+      "viewLockKey": "accessibilityIdentifier"
+    },
+    "windows": {
+      "stack": "tauri",
+      "uiPackage": "@ui-flow/ui-desktop",
+      "tierDirs": {
+        "1": "packages/ui-desktop/src/tonic",
+        "2": "packages/ui-desktop/src/adapters",
+        "3": "packages/ui-desktop/src/custom"
+      },
+      "bannedImports": [
+        "@tauri-apps/api",
+        "@fluentui/*"
+      ],
+      "importPatterns": [
+        "import"
+      ],
+      "previewAdapter": "tauri-driver",
+      "viewLockKey": "AutomationId"
+    },
+    "linux": {
+      "stack": "tauri",
+      "uiPackage": "@ui-flow/ui-desktop",
+      "tierDirs": {
+        "1": "packages/ui-desktop/src/tonic",
+        "2": "packages/ui-desktop/src/adapters",
+        "3": "packages/ui-desktop/src/custom"
+      },
+      "bannedImports": [
+        "@tauri-apps/api",
+        "gtk-*"
+      ],
+      "importPatterns": [
+        "import"
+      ],
+      "previewAdapter": "tauri-driver",
+      "viewLockKey": "testid"
+    },
+    "android": {
+      "stack": "react-native",
+      "uiPackage": "@ui-flow/ui-mobile",
+      "tierDirs": {
+        "1": "packages/ui-mobile/src/tonic",
+        "2": "packages/ui-mobile/src/adapters",
+        "3": "packages/ui-mobile/src/custom"
+      },
+      "bannedImports": [
+        "react-native-paper",
+        "native-base"
+      ],
+      "importPatterns": [
+        "import",
+        "require"
+      ],
+      "previewAdapter": "detox/android",
+      "viewLockKey": "testID"
+    },
+    "ios": {
+      "stack": "react-native",
+      "uiPackage": "@ui-flow/ui-mobile",
+      "tierDirs": {
+        "1": "packages/ui-mobile/src/tonic",
+        "2": "packages/ui-mobile/src/adapters",
+        "3": "packages/ui-mobile/src/custom"
+      },
+      "bannedImports": [
+        "react-native-paper",
+        "native-base"
+      ],
+      "importPatterns": [
+        "import",
+        "require"
+      ],
+      "previewAdapter": "detox/ios",
+      "viewLockKey": "testID"
+    }
   }
 }

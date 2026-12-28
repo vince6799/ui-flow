@@ -6,7 +6,7 @@ import { goodBrief } from "./helpers/fixture.mjs";
 test("合格 brief 通过 lint，统计正确", async () => {
   const r = await lintBrief(goodBrief("alpha"), { feature: "alpha" });
   assert.equal(r.ok, true, r.errors.join("\n"));
-  assert.deepEqual(r.stats, { acceptance_criteria: 2, decisions: 2, assumptions: 1, grill_rounds: 1, status: "ready" });
+  assert.deepEqual(r.stats, { acceptance_criteria: 2, decisions: 2, assumptions: 1, grill_rounds: 1, status: "ready", platforms: ["web"] });
   assert.equal(r.warnings.length, 1); // 带 ASSUMPTION 进入 ready 的提醒
 });
 

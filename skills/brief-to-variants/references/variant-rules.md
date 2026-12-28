@@ -12,10 +12,10 @@
 ## 目录与命名
 
 ```
-features/<feature>/ui/V1/index.tsx      # 入口，默认 success 态
-features/<feature>/ui/V1/mock.ts        # 四态 Mock 开关
-features/<feature>/ui/V1/README.md      # 预览方式
-specs/<feature>/previews/V1-success.png  # 截图命名固定
+features/<feature>/ui/<platform>/V1/index.tsx   # 入口，默认 success 态（平台：web|macos|windows|linux|android|ios）
+features/<feature>/ui/<platform>/V1/mock.ts     # 四态 Mock 开关（v2.0 布局）
+features/<feature>/ui/<platform>/V1/README.md   # 预览方式
+specs/<feature>/previews/<platform>/V1-success.png  # 截图命名固定
 specs/<feature>/variants.json
 specs/<feature>/checklist.md
 ```
@@ -26,7 +26,7 @@ specs/<feature>/checklist.md
 ## variants.json 字段
 
 ```json
-{ "id": "V2", "title": "Card grid", "path": "features/data-table/ui/V2",
+{ "id": "V2", "platform": "web", "title": "Card grid", "path": "features/data-table/ui/web/V2",
   "four_states": { "empty": "...", "loading": "...", "error": "...", "success": "..." },
   "checklist_ref": "specs/data-table/checklist.md",
   "notes": "与 V1 的差异：卡片网格 + 侧栏筛选" }

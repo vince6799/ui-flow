@@ -21,9 +21,9 @@ node scripts/gate.mjs assert-api-allowed --feature <feature>
 
 失败 → 停止，回复：「门禁阻断：`state=<s>`，需人工审批后才能接入 API」。**不要**修改 gate.json，不要“先把 api 文件写好等审批”。
 
-### 1 · 锁定 DOM
+### 1 · 锁定视图（v2.0：按平台 `view-lock.<platform>.json`）
 
-对已审批变体导出 `data-testid` 清单 → `specs/<feature>/dom-lock.json`：
+对已审批变体按平台导出视图锁（web/electron：`data-testid`；RN：`testID`；Compose：`testTag`；SwiftUI：`accessibilityIdentifier`；WinUI：`AutomationId`）→ `specs/<feature>/view-lock.<platform>.json`（web 与 v1 的 `dom-lock.json` 等价）：
 
 ```json
 { "schema_version": 1, "variant": "V2", "locked_at": "<ISO>",
@@ -68,7 +68,7 @@ node scripts/check-boundaries.mjs --base <main>                         # api/ �
 node scripts/gate.mjs integrate --feature <feature> --integration specs/<feature>/api-integration.json
 ```
 
-- 重新扫描 `data-testid`，dom-lock 全部命中 → `dom_verified: true`
+- 重新扫描各平台视图锁键，全部命中 → `view_verified: { <platform>: true }`；`view_locks: { <platform>: "specs/<feature>/view-lock.<platform>.json" }` 覆盖 `gate.platforms` 每个平台
 - `api-integration.json.files` 必须列出所有新增/修改的 `api/` 文件（打回时据此清理）
 - `integrate` 成功 → `state=api_integrated`
 

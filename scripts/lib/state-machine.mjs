@@ -2,6 +2,7 @@
 // 规则来源：specs/README.md §2。所有非法情况抛 GateError，调用方以非零码退出。
 
 import { validate } from "./schema.mjs";
+import { normalizePlatforms } from "./platforms.mjs";
 
 let gateSchemaCache = null;
 async function gateSchema() {
@@ -40,10 +41,11 @@ export function nowIso(d = new Date()) {
   return d.toISOString().replace(/\.\d{3}Z$/, "Z");
 }
 
-export function createGate(feature, now = nowIso()) {
+export function createGate(feature, now = nowIso(), platforms = ["web"]) {
   return {
-    schema_version: 1,
+    schema_version: 2,
     feature,
+    platforms: [...platforms],
     state: "draft",
     ui_approved: false,
     approved_variant: null,
@@ -130,15 +132,32 @@ export async function transition(gate, event, payload = {}, ctx = {}) {
       if (!Array.isArray(variants) || variants.length === 0) {
         throw new GateError("NO_VARIANTS", "ready 事件至少需要一个变体");
       }
+      // platforms 来自 brief（payload.platforms）；缺省沿用 gate.platforms
+      if (payload.platforms !== undefined) {
+        const np = normalizePlatforms(payload.platforms);
+        if (!np.ok) throw new GateError("INVALID_PLATFORMS", `platforms 非法：${np.error}`);
+        next.platforms = np.platforms;
+      }
+      if (!Array.isArray(next.platforms) || next.platforms.length === 0) {
+        throw new GateError("INVALID_PLATFORMS", "platforms 不能为空（brief frontmatter platforms / gate.platforms）");
+      }
       const existing = new Set(next.variants.map((v) => v.id));
       for (const v of variants) {
         const errs = validate(schema.$defs.variant, v, schema);
         if (errs.length) throw new GateError("INVALID_VARIANT", `变体不合法：\n  ${errs.join("\n  ")}`);
         if (existing.has(v.id)) throw new GateError("DUPLICATE_VARIANT", `变体 ${v.id} 已存在；打回后必须使用新的 V<n>`);
+        if (!next.platforms.includes(v.platform)) {
+          throw new GateError("VARIANT_PLATFORM_UNDECLARED", `变体 ${v.id} 的 platform=${v.platform} 未在 platforms=${next.platforms.join(",")} 中声明`);
+        }
         existing.add(v.id);
       }
+      // 每个声明平台至少有一个四态齐全的变体
+      const covered = new Set([...next.variants, ...variants].map((v) => v.platform));
+      for (const p of next.platforms) {
+        if (!covered.has(p)) throw new GateError("PLATFORM_VARIANT_MISSING", `platforms 声明的平台 ${p} 没有对应变体（每个声明平台至少 1 个）`);
+      }
       next.variants.push(...variants);
-      detail = variants.map((v) => v.id).join(",");
+      detail = variants.map((v) => `${v.id}@${v.platform}`).join(",");
       break;
     }
     case "approve": {
@@ -151,6 +170,7 @@ export async function transition(gate, event, payload = {}, ctx = {}) {
         role: "human",
         at,
         variant_id: variant.id,
+        platform: variant.platform,
         checklist_ref: payload.checklist_ref ?? variant.checklist_ref,
       };
       if (payload.comment) rec.comment = String(payload.comment);
@@ -200,11 +220,23 @@ export async function transition(gate, event, payload = {}, ctx = {}) {
       }
       const errs = validate(schema.$defs.apiIntegration, integration, schema);
       if (errs.length) throw new GateError("INVALID_INTEGRATION", `集成清单不合法：\n  ${errs.join("\n  ")}`);
-      if (integration.dom_verified !== true) {
-        throw new GateError("DOM_NOT_VERIFIED", "DOM/布局锁未校验通过");
+      if (integration.dom_verified !== true && integration.view_verified === undefined) {
+        throw new GateError("VIEW_NOT_VERIFIED", "视图锁未校验通过（view_verified 缺失）");
+      }
+      // 每个声明平台必须有 view_locks 与 view_verified=true
+      for (const p of next.platforms) {
+        if (!integration.view_locks?.[p]) {
+          throw new GateError("VIEW_LOCK_MISSING", `platforms 声明的平台 ${p} 缺少 view_locks[${p}]（每个平台一项视图锁）`);
+        }
+        if (integration.view_verified?.[p] !== true) {
+          throw new GateError("PLATFORM_VIEW_UNVERIFIED", `平台 ${p} 的 view_verified 不为 true`);
+        }
+      }
+      for (const p of Object.keys(integration.view_verified ?? {})) {
+        if (!next.platforms.includes(p)) throw new GateError("INVALID_INTEGRATION", `view_verified 含未声明平台 ${p}`);
       }
       next.api_integration = integration;
-      detail = `${integration.files.length} files`;
+      detail = `${integration.files.length} files: ${next.platforms.join(",")}`;
       break;
     }
     case "reintegrate": {
@@ -238,6 +270,11 @@ export function replayHistory(gate) {
   for (const [i, h] of gate.history.entries()) {
     if (h.event === "init") {
       if (h.from !== "draft" || h.to !== "draft") errors.push(`history[${i}] init 必须是 draft→draft`);
+      continue;
+    }
+    if (h.event === "migrate") {
+      if (h.from !== h.to) errors.push(`history[${i}] migrate 必须是同状态（${h.from}→${h.to}）`);
+      if (h.from !== state) errors.push(`history[${i}] migrate from=${h.from} 与当前状态 ${state} 不连续`);
       continue;
     }
     const expected = TRANSITIONS[h.from]?.[h.event];

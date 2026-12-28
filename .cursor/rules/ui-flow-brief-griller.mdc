@@ -23,6 +23,7 @@ alwaysApply: false
 
 ### Phase 0 · 初始化（1 分钟）
 1. 把需求归纳为 kebab-case 的 feature slug，向用户确认一次（不确认则按你的命名继续）。
+2. **确认 `platforms`**（`web | macos | windows | linux | android | ios`，可多选；D3=B 按平台拆 feature 时命名 `<feature>-<platform>` 且单平台），写入 frontmatter `platforms: [web]` 语法。
 2. 若 `specs/<feature>/gate.json` 不存在：`node scripts/gate.mjs init --feature <feature>`（会生成 brief 模板）。
 
 ### Phase 1 · 草稿（Round 0）

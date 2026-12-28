@@ -1,0 +1,45 @@
+// 由 design/tokens.json 生成，请勿手改；修改令牌请编辑 design/tokens.json 后运行 node scripts/gen-tokens.mjs
+export const tokens = {
+  "color-primary": "#2f6fed",
+  "color-primary-hover": "#1d5ad6",
+  "color-primary-active": "#174bb3",
+  "color-bg": "#ffffff",
+  "color-bg-muted": "#f5f7fa",
+  "color-border": "#d9dee6",
+  "color-text": "#1f2937",
+  "color-text-muted": "#6b7280",
+  "color-success": "#1f9d55",
+  "color-warning": "#d97706",
+  "color-danger": "#dc2626",
+  "color-focus": "#93c5fd",
+  "space-1": "4px",
+  "space-2": "8px",
+  "space-3": "12px",
+  "space-4": "16px",
+  "space-6": "24px",
+  "space-8": "32px",
+  "radius-sm": "4px",
+  "radius-md": "6px",
+  "radius-lg": "8px",
+  "shadow-sm": "0 1px 2px rgb(0 0 0 / 6%)",
+  "shadow-md": "0 4px 12px rgb(0 0 0 / 10%)",
+  "font-family": "\"Inter\", \"PingFang SC\", \"Microsoft YaHei\", system-ui, sans-serif",
+  "font-size-xs": "12px",
+  "font-size-sm": "13px",
+  "font-size-md": "14px",
+  "font-size-lg": "16px",
+  "line-height": "1.5",
+  "transition-fast": "120ms ease-out",
+  "transition-base": "200ms ease-out",
+} as const;
+
+export const darkTokens = {
+  "color-bg": "#111827",
+  "color-bg-muted": "#1f2937",
+  "color-border": "#374151",
+  "color-text": "#f9fafb",
+  "color-text-muted": "#9ca3af",
+  "color-primary": "#60a5fa",
+} as const;
+
+export type UiFlowTokenName = keyof typeof tokens;

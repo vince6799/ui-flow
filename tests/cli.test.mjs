@@ -31,7 +31,7 @@ test("ready 前置：brief 必须 ready 且 lint 通过、截图必须存在", a
   assert.ok(r.stderr.includes("status=grilling"), r.stderr);
 
   await write(path.join(root, "specs/orders/brief.md"), goodBrief("orders"));
-  await (await import("node:fs/promises")).rm(path.join(root, "specs/orders/previews/V1-error.png"));
+  await (await import("node:fs/promises")).rm(path.join(root, "specs/orders/previews/web/V1-error.png"));
   r = gate(["ready", "--feature", "orders", "--variants", variants], { root });
   assert.ok(r.stderr.includes("error 截图"), r.stderr);
 });

@@ -85,6 +85,7 @@ export function validate(schema, data, root = schema, path = "$") {
   }
   if (Array.isArray(data)) {
     if (schema.minItems !== undefined && data.length < schema.minItems) err(`元素数 ${data.length} < minItems ${schema.minItems}`);
+    if (schema.uniqueItems === true && new Set(data.map((x) => JSON.stringify(x))).size !== data.length) err("数组元素必须唯一（uniqueItems）");
     if (schema.maxItems !== undefined && data.length > schema.maxItems) err(`元素数 ${data.length} > maxItems ${schema.maxItems}`);
     if (schema.items) data.forEach((item, i) => errors.push(...validate(schema.items, item, root, `${path}[${i}]`)));
   }
@@ -93,6 +94,7 @@ export function validate(schema, data, root = schema, path = "$") {
     for (const [k, sub] of Object.entries(schema.properties ?? {})) {
       if (k in data) errors.push(...validate(sub, data[k], root, `${path}.${k}`));
     }
+    if (schema.minProperties !== undefined && Object.keys(data).length < schema.minProperties) err(`属性数 ${Object.keys(data).length} < minProperties ${schema.minProperties}`);
     if (schema.additionalProperties === false) {
       for (const k of Object.keys(data)) if (!(k in (schema.properties ?? {}))) err(`出现未定义字段 "${k}"`);
     }

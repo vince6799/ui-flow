@@ -1,5 +1,5 @@
 // 测试夹具：在临时目录创建一个符合 ui-flow 布局的“业务仓库”。
-import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -46,10 +46,11 @@ export function git(cwd, ...args) {
   return r.stdout.trim();
 }
 
-export function goodBrief(feature) {
+export function goodBrief(feature, { platforms = ["web"] } = {}) {
   return `---
 brief_version: 1
 feature: ${feature}
+platforms: [${platforms.join(", ")}]
 status: ready
 grill_rounds: 1
 created: 2025-01-01
@@ -180,38 +181,48 @@ export async function writeAuditReport(root, feature, variant = "V1", overrides 
   return rel;
 }
 
-export async function writeVariants(root, feature, { id = "V1" } = {}) {
-  const preview = path.join(root, "specs", feature, "previews");
+export async function writeVariants(root, feature, { id = "V1", platform = "web", append = false } = {}) {
+  const preview = path.join(root, "specs", feature, "previews", platform);
   for (const s of ["empty", "loading", "error", "success"]) await touch(path.join(preview, `${id}-${s}.png`));
   await write(path.join(root, "specs", feature, "checklist.md"), "# checklist\n");
-  await mkdir(path.join(root, "features", feature, "ui", id), { recursive: true });
-  const variants = [
-    {
-      id,
-      title: `${id} layout`,
-      path: `features/${feature}/ui/${id}`,
-      four_states: Object.fromEntries(["empty", "loading", "error", "success"].map((s) => [s, `specs/${feature}/previews/${id}-${s}.png`])),
-      checklist_ref: `specs/${feature}/checklist.md`,
-      notes: "",
-    },
-  ];
+  await mkdir(path.join(root, "features", feature, "ui", platform, id), { recursive: true });
+  const item = {
+    id,
+    platform,
+    title: `${id} layout`,
+    path: `features/${feature}/ui/${platform}/${id}`,
+    four_states: Object.fromEntries(["empty", "loading", "error", "success"].map((s) => [s, `specs/${feature}/previews/${platform}/${id}-${s}.png`])),
+    checklist_ref: `specs/${feature}/checklist.md`,
+    notes: "",
+  };
+  let variants = [item];
+  if (append) {
+    const prev = await readFile(path.join(root, "specs", feature, "variants.json"), "utf8").catch(() => null);
+    if (prev) variants = [...JSON.parse(prev), item];
+  }
   await write(path.join(root, "specs", feature, "variants.json"), JSON.stringify(variants, null, 2));
   return `specs/${feature}/variants.json`;
 }
 
-export async function writeIntegration(root, feature, files) {
+export async function writeIntegration(root, feature, files, { platforms = ["web"] } = {}) {
   for (const f of files) await write(path.join(root, f), "export {};\n");
+  const view_locks = {};
+  const view_verified = {};
+  for (const p of platforms) {
+    view_locks[p] = `specs/${feature}/view-lock.${p}.json`;
+    view_verified[p] = true;
+    await write(path.join(root, view_locks[p]), JSON.stringify({ platform: p, variant: "V1", nodes: [{ key: "dt-root" }] }, null, 2));
+  }
   const integration = {
     openapi_ref: "api/openapi.yaml#/paths/~1v1~1orders",
     dto_map_path: `specs/${feature}/api-map.json`,
-    dom_lock_path: `specs/${feature}/dom-lock.json`,
-    dom_verified: true,
+    view_locks,
+    view_verified,
     conflicts: [],
     files,
     integrated_at: "2025-01-02T00:00:00Z",
   };
   await write(path.join(root, `specs/${feature}/api-map.json`), "{}\n");
-  await write(path.join(root, `specs/${feature}/dom-lock.json`), JSON.stringify({ variant: "V1", nodes: [{ testid: "dt-root" }] }));
   const file = `specs/${feature}/api-integration.json`;
   await write(path.join(root, file), JSON.stringify(integration, null, 2));
   return file;

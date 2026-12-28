@@ -8,7 +8,7 @@
 | 项目 | 值 |
 |------|----|
 | 变体 ID | V_ |
-| 变体路径 | features/{{feature}}/ui/V_ |
+| 变体路径 | features/{{feature}}/ui/<platform>/V_ |
 | 四态截图 | empty: 　loading: 　error: 　success: |
 
 ## 1. 验收标准逐项核对（来自 brief §4）

@@ -7,7 +7,8 @@
 ```yaml
 ---
 brief_version: 1
-feature: data-table          # = 目录名
+feature: data-table          # = 目录名（D3=B：<feature>-<platform>）
+platforms: [web]             # 必填数组：web|macos|windows|linux|android|ios
 status: ready                # draft | grilling | ready
 grill_rounds: 1              # 0–2
 created: 2025-01-01

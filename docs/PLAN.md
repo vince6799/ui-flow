@@ -73,11 +73,11 @@
   - **D2 移动栈 = A. React Native**（未显式指定，按推荐 default 记录；可改）：复用 TS/DTO/令牌，UI 组件独立 Tier 1（`packages/ui-mobile`）；四态 Mock 用 `__UI_FLOW_STATE__` 注入。
   - **D3 平台粒度 = B. 按平台分阶段解锁（拆 feature 实现）**（已拍板）：每个平台独立 feature（如 `orders-web` / `orders-macos` / `orders-android`），`brief.md` 的 `platforms` 为单平台（或该子 feature 负责的平台集合），platform feature 之间在 brief §2/§7 互相引用需求来源；**状态机语义不变**（单 feature 独立 `ui_approved`，不做 per-platform 审批）；需求级聚合视图用聚合 brief / issue 列出各 platform feature 状态。前置注意：共享 `features/<root>/api/` 时按各子 feature 的 gate 逐个校验（`featureFromApiPath` 规则保持不变，API 客户端放 `features/<子feature>/api/`）。
   - **D4 截图产物 = A. 本地 `capture-previews` 生成并提交 PNG**（未显式指定，按推荐 default 记录；可改）：与 web 现状一致，CI 只做静态校验。
-- [ ] 协议 v2.0（破坏性，升主版本）：brief frontmatter 新增必填 `platforms`（取值 `web` · `macos` · `windows` · `linux` · `android` · `ios` 的非空子集；**按 D3=B，platform feature 通常只声明 1 个平台**）；`gate.json` 新增 `platforms[]`（来自 brief），`variants[].platform`、`approvals[].platform` 必填（单平台 feature 可省但强烈建议显式）；`api_integration.view_locks{<platform>: path}` 取代 `dom_lock_path`，`dom_verified` → `view_verified`（每平台一项）。
-- [ ] 目录布局 v2.0：`features/<f>/ui/<platform>/V<n>/`（web 也迁入 `ui/web/`，保持对称）；预览 `specs/<f>/previews/<platform>/V<n>-{empty,loading,error,success}.png`；跨平台共享代码放 `features/<f>/ui/_shared/`（不是变体，不要求出截图/审计）；平台专属 API 客户端放 `features/<f>/api/<platform>/`（仍匹配现有 api 路径门禁）。
-- [ ] `scripts/migrate-v2.mjs`：迁移 `ui/V<n>` → `ui/web/V<n>`，重写 `variants.json` / `gate.json` 中的路径与新增字段（history 不改写，仅在末尾追加 `migrate` 记录）。
-- [ ] `design/tokens.json` 单一来源 + 生成器（`scripts/gen-tokens.mjs`）：CSS 变量、SwiftUI `Color` 扩展 / Asset Catalog、Compose `ColorScheme`、WinUI `ResourceDictionary`、RN `Theme`；`tokens.css` 变为生成物。
-- [ ] `ui-flow.config.json#platforms` 配置模型：每个平台的 `stack`、`uiPackage`、`tierDirs{1,2,3}`、`bannedImports`、`importPatterns`（含 Swift/Kotlin 的 `import` 形式）、`previewAdapter`、`viewLockKey`。
+- [x] 协议 v2.0（破坏性，升主版本）：brief frontmatter 新增必填 `platforms`（取值 `web` · `macos` · `windows` · `linux` · `android` · `ios` 的非空子集；**按 D3=B，platform feature 通常只声明 1 个平台**）；`gate.json` 新增 `platforms[]`（来自 brief），`variants[].platform`、`approvals[].platform` 必填（单平台 feature 可省但强烈建议显式）；`api_integration.view_locks{<platform>: path}` 取代 `dom_lock_path`，`dom_verified` → `view_verified`（每平台一项）。
+- [x] 目录布局 v2.0：`features/<f>/ui/<platform>/V<n>/`（web 也迁入 `ui/web/`，保持对称）；预览 `specs/<f>/previews/<platform>/V<n>-{empty,loading,error,success}.png`；跨平台共享代码放 `features/<f>/ui/_shared/`（不是变体，不要求出截图/审计）；平台专属 API 客户端放 `features/<f>/api/<platform>/`（仍匹配现有 api 路径门禁）。
+- [x] `scripts/migrate-v2.mjs`：迁移 `ui/V<n>` → `ui/web/V<n>`，重写 `variants.json` / `gate.json` 中的路径与新增字段（history 不改写，仅在末尾追加 `migrate` 记录）。
+- [x] `design/tokens.json` 单一来源 + 生成器（`scripts/gen-tokens.mjs`）：CSS 变量、SwiftUI `Color` 扩展 / Asset Catalog、Compose `ColorScheme`、WinUI `ResourceDictionary`、RN `Theme`；`tokens.css` 变为生成物。
+- [x] `ui-flow.config.json#platforms` 配置模型：每个平台的 `stack`、`uiPackage`、`tierDirs{1,2,3}`、`bannedImports`、`importPatterns`（含 Swift/Kotlin 的 `import` 形式）、`previewAdapter`、`viewLockKey`。
 
 ### 【v2.0 仅规划】M7：平台隔离底座（Day 15–17）
 - [ ] 按决策栈创建 `packages/ui-<stack>`：Tier 1 目录（Tonic 语义 → 平台主题映射，仅此目录可导入平台设计系统/第三方设计库）、Tier 2 适配器目录、Tier 3 自建模板；导出统一入口 `@ui-flow/ui[-<stack>]`。
@@ -159,8 +159,8 @@
 
 待完成（v2.0 多平台扩展，仅规划；先完成上面的 v1.1 项，再按 M6 → M9 顺序）：
 - [x] M6 人工决策门 D1–D4 已拍板：**D1=B Tauri · D2=A React Native（默认）· D3=B 按平台拆 feature 分阶段解锁 · D4=A 本地截图提交（默认）**（实施时写入 `ui-flow.config.json#platforms`）
-- [ ] M6 协议 v2.0：brief `platforms`、gate `platforms[]` 与 `variant.platform` / `approval.platform`、`view_locks` 取代 `dom_lock_path`
-- [ ] M6 目录布局 `ui/<platform>/V<n>` + `migrate-v2.mjs`；`design/tokens.json` + `gen-tokens.mjs`
+- [x] M6 协议 v2.0：brief `platforms`、gate `platforms[]` 与 `variant.platform` / `approval.platform`、`view_locks` 取代 `dom_lock_path`
+- [x] M6 目录布局 `ui/<platform>/V<n>` + `migrate-v2.mjs`；`design/tokens.json` + `gen-tokens.mjs`
 - [ ] M7 `packages/ui-<stack>` 骨架、`tiers.json.platform`、按平台的导入扫描与边界规则
 - [ ] M8 六个 Skill 的平台化（正文不增长，平台细节入 `references/platforms/<p>.md`）、`capture-previews.mjs`、按平台 CI
 - [ ] M9 多平台并发/一致性测试、平台文档、CHANGELOG 2.0.0

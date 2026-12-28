@@ -1,6 +1,7 @@
 ---
 brief_version: 1
 feature: "{{feature}}"
+platforms: [web]   # web | macos | windows | linux | android | ios（D3=B 拆 feature 时单平台，命名 <feature>-<platform>）
 status: draft
 grill_rounds: 0
 created: "{{today}}"

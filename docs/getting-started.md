@@ -91,7 +91,16 @@ cd ../<repo>-wt/order-list
 | 4 | 「继续，做门禁前审计并呈审」 | ui-audit-guidelines：以 design-direction 为基线输出 `audit-report.json/.md`（只报告不改 DOM）；ui-gatekeeper 挂证据并**打印** approve/reject 命令 | 代替人工审批、修改业务 DOM |
 | 5 | 「继续，接入 API，接口定义在 api/openapi.yaml」 | api-integrator：门禁校验、DOM 锁、映射、`gate → api_integrated` | 改 UI、绕过门禁 |
 
-### 2.3 输出契约自检（提交前）
+### 2.3 协议 v2.0 速览（多平台）
+
+- `brief.md` frontmatter 必填 `platforms: [web]`（可选 `web|macos|windows|linux|android|ios`，多平台数组）。
+- 变体目录 `features/<feature>/ui/<platform>/V<n>`，四态截图 `specs/<feature>/previews/<platform>/V<n>-<state>.png`；跨平台共享放 `ui/_shared/`。
+- **D3=B 拆 feature**：每个平台独立 feature（`orders-web` / `orders-macos` / `orders-android`），brief 互相引用；各自 `gate.json` 独立审批/打回。
+- 集成清单用 `view_locks{<platform>: path}` + `view_verified{<platform>: true}`（取代 `dom_lock_path/dom_verified`），每个声明平台必须齐全。
+- 设计令牌唯一来源是 `design/tokens.json`；改令牌后运行 `node scripts/gen-tokens.mjs` 生成 `tokens.css` 与 `design/generated/{swift,compose,winui,rn}`。
+- 老仓库升级：`node scripts/migrate-v2.mjs --dry-run` 预览 → `node scripts/migrate-v2.mjs` 执行（更新 brief/gate/variants/路径并追加 history `migrate`）。
+
+### 2.4 输出契约自检（提交前）
 
 ```bash
 node scripts/skill-output-check.mjs design-direction --feature <f>   # 调子文档契约
@@ -102,7 +111,7 @@ node scripts/gate.mjs approve --feature <f> --by <姓名> --variant V<n>        
 
 > 审计有 blocker 时 `approve` 被拒绝；建议人工 `reject` 交回 brief-to-variants。确需带阻塞项合并的，由**人工**加 `--waive-audit "<原因≥8字>"`，写入 `approvals[].audit_waiver`。
 
-### 2.4 提交与合并
+### 2.5 提交与合并
 
 ```bash
 npm run check                                             # 本地静态检查
@@ -112,7 +121,7 @@ git push -u origin feature/order-list                     # 开 PR
 
 PR 上 CI 会：跑全部检查 → 挂载 `specs/*/previews/*.png` 为 artifact 并评论索引 → 拦截任何违规。
 
-### 2.5 多 Agent 并行
+### 2.6 多 Agent 并行
 
 每个功能一个 worktree，Agent 只写 `specs/<f>/**` 与 `features/<f>/**`，因此：
 - Claude Code / Codex / Cursor 可以同时跑不同功能，`gate.json` 天然按功能隔离，不会串写。

@@ -1,8 +1,12 @@
 {
   "openapi_ref": "api/openapi.yaml#/paths/~1v1~1{{feature}}",
   "dto_map_path": "specs/{{feature}}/api-map.json",
-  "dom_lock_path": "specs/{{feature}}/dom-lock.json",
-  "dom_verified": true,
+  "view_locks": {
+    "web": "specs/{{feature}}/view-lock.web.json"
+  },
+  "view_verified": {
+    "web": true
+  },
   "conflicts": [],
   "files": [
     "features/{{feature}}/api/index.ts"

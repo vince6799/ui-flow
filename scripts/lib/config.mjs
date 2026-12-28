@@ -3,9 +3,11 @@
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { defaultPlatformConfig } from "./platforms.mjs";
 
 export const DEFAULT_CONFIG = Object.freeze({
   configFile: "ui-flow.config.json",
+  protocol_version: 2,
   uiPackageDir: "packages/ui",
   uiPackageName: "@ui-flow/ui",
   featuresDir: "features",
@@ -20,6 +22,8 @@ export const DEFAULT_CONFIG = Object.freeze({
     allowTokens: "design-tokens",
     allowUiInfra: "ui-infra",
   },
+  // v2.0 平台配置模型（ui-flow.config.json#platforms 可覆写每个平台）
+  platforms: defaultPlatformConfig(),
 });
 
 export async function loadConfig(root) {

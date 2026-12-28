@@ -7,6 +7,7 @@ import path from "node:path";
 import { checkBoundaries, gitChangedFiles } from "./check-boundaries.mjs";
 import { checkToolkitScope } from "./check-scope.mjs";
 import { checkAuditReportFile, checkDesignDirectionFile } from "./lib/contracts.mjs";
+import { checkTokens } from "./gen-tokens.mjs";
 import { checkTiers } from "./check-tiers.mjs";
 import { scanImports } from "./scan-imports.mjs";
 import { lintBrief } from "./lib/brief.mjs";
@@ -75,6 +76,12 @@ await step("imports", async () => scanImports(root, cfg));
 await step("tiers", async () => {
   const r = await checkTiers(root, cfg);
   return { ...r, summary: `Tier1=${r.tiers[1]} Tier2=${r.tiers[2]} Tier3=${r.tiers[3]}` };
+});
+
+await step("tokens", async () => {
+  if (!isFile(path.join(root, "design/tokens.json"))) return { ok: true, skipped: true, summary: "无 design/tokens.json，跳过", violations: [] };
+  const r = await checkTokens(root);
+  return { ok: r.ok, summary: `${r.count} 个生成物`, violations: r.problems };
 });
 
 await step("init", async () => {

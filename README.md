@@ -43,7 +43,7 @@ node scripts/gate.mjs init --feature my-feature
 | `skills/*/SKILL.md` | 四个 Skill 的**唯一真源** + `references/` 按需读取 | M2 |
 | `scripts/` | `init.mjs` 一键激活 · `gate.mjs` 状态机 CLI · `brief-lint.mjs` · `scan-imports.mjs` · `check-tiers.mjs` · `check-boundaries.mjs` · `ui-flow-check.mjs` · `worktree.sh` · `sync-agents.mjs` | M1–M4 |
 | `packages/ui/` | `@ui-flow/ui` 隔离底座：`tonic/`（Tier 1）· `antd/`（Tier 2 适配器）· `custom/`（Tier 3）· `tiers.json` 降级登记 | M3 |
-| `design/tokens.css` | 全局设计令牌（受保护） | M3 |
+| `design/tokens.json` | 设计令牌唯一来源；`tokens.css` 与 `design/generated/{swift,compose,winui,rn}` 为生成物（CI `tokens` 步骤校验） | M3 |
 | `.github/workflows/ui-gatekeeper.yml` | CI：静态检查 + PR 边界门禁 + 预览挂载 | M4 |
 | `.github/CODEOWNERS` | 基础设施与 gate.json 的评审归属 | M3 |
 | `.claude/skills/` `.agents/skills/` `.cursor/rules/` `AGENTS.md` | 由 `sync-agents.mjs` 生成的跨 Agent 加载产物 | M4 |
@@ -87,6 +87,8 @@ node scripts/check-boundaries.mjs --base main [--label design-tokens]
 node scripts/check-scope.mjs                     # 工具包仓库范围检查（业务仓库自动跳过）
 node scripts/skill-output-check.mjs design-direction --feature <f>   # design-direction 契约
 node scripts/skill-output-check.mjs audit-report --feature <f>       # audit-report 契约（联动 forbidden:n）
+node scripts/gen-tokens.mjs [--check]                               # design/tokens.json → tokens.css + 各平台产物
+node scripts/migrate-v2.mjs [--dry-run]                              # v1 → v2 迁移（platforms / ui/<platform> / view_locks）
 node scripts/ui-flow-check.mjs [--base main] [--skip gate,...]
 node scripts/sync-agents.mjs [--check|--copy]
 npm test

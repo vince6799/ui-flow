@@ -25,6 +25,17 @@
 | `INVARIANT_*` | `ui_approved` / `state` / `api_integration` 不一致 | 同上，通常是手改导致 |
 | 退出码 3（assert-api-allowed） | 门禁阻断 | 先人工 approve |
 | `WAIVER_REASON_TOO_SHORT` | `--waive-audit` 原因 < 8 字 | 写清楚豁免原因（进入审批记录） |
+| `PLATFORM_VARIANT_MISSING`（ready） | brief `platforms` 声明的平台没有对应变体 | 每个声明平台至少 1 个 `variant.platform` 匹配的变体（v2：`features/<f>/ui/<platform>/V<n>`） |
+| `VARIANT_PLATFORM_UNDECLARED` | 变体 `platform` 不在 brief `platforms` 内 | 改 variant.platform 或 brief platforms |
+| `INVALID_PLATFORMS` | platforms 为空/未知平台 | 只能 `web|macos|windows|linux|android|ios`，frontmatter 用数组 `platforms: [web]` |
+| `VIEW_LOCK_MISSING` / `PLATFORM_VIEW_UNVERIFIED`（integrate） | 某个声明平台缺 `view_locks[p]` 或 `view_verified[p] !== true` | 按平台生成 `specs/<f>/view-lock.<platform>.json` 并在 api-integration.json 补齐 |
+| `VIEW_NOT_VERIFIED` | 既无 `view_verified` 也非旧版 `dom_verified` | 使用 v2 字段 `view_locks` + `view_verified`（或先 `migrate-v2.mjs`） |
+| `INVALID_INTEGRATION: $.view_locks 属性数 0 < minProperties 1` | 集成清单 `view_locks`/`view_verified` 为空对象 | 至少每个平台一项 |
+| `outputs` 步骤里的 `tokens` 失败 | `design/tokens.css` / `design/generated/*` 与 `tokens.json` 不一致 | 运行 `node scripts/gen-tokens.mjs` 重新生成并提交；不要手改生成物 |
+| `tokens` 步骤报「缺少生成物」 | 未运行生成器或删了 `design/generated/` | `node scripts/gen-tokens.mjs` |
+| 旧仓库 `gate.json` 报 `schema_version 期望常量 2` | 还是 v1 协议 | 运行 `node scripts/migrate-v2.mjs`（先 `--dry-run` 预览） |
+| `migrate-v2` 报「目标已存在，跳过移动」 | 迁移目标目录/文件已存在 | 手工核对并清理冲突，或从干净分支重跑迁移 |
+| 变体路径不合法（`INVALID_VARIANT`） | 仍是旧布局 `features/<f>/ui/V1` | v2 要求 `features/<f>/ui/web/V1`（含平台段） |
 | `audit-report 未通过契约` | 报告缺分类/缺 forbidden:n/越界字段/blocker_count 不符 | 重跑 `ui-audit-guidelines`；`skill-output-check.mjs audit-report --feature <f>` 查看明细 |
 | `审计存在 N 个阻塞项，不能直接批准` | 页面上有 blocker 却要 approve | 建议人工 `reject` 交回 brief-to-variants；确需豁免由人工加 `--waive-audit "<原因≥8字>"` |
 | `design-direction.md 未通过契约`（ready） | 调子文档缺章节/基调词不可度量/Tier 2/3 未登记/含禁止效果 | 让 `design-director` 重写；`skill-output-check.mjs design-direction --feature <f>` 查看明细 |

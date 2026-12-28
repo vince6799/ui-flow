@@ -26,8 +26,14 @@ export function parseFrontmatter(text) {
     const m = /^([A-Za-z_][\w-]*):\s*(.*)$/.exec(line);
     if (!m) continue;
     let v = m[2].trim();
-    if (/^".*"$/.test(v) || /^'.*'$/.test(v)) v = v.slice(1, -1);
-    data[m[1]] = /^-?\d+$/.test(v) ? Number(v) : v;
+    if (/^\[.*\]$/.test(v)) {
+      v = v.slice(1, -1).split(",").map((s) => s.trim().replace(/^["']|["']$/g, "")).filter(Boolean);
+    } else if (/^".*"$/.test(v) || /^'.*'$/.test(v)) {
+      v = v.slice(1, -1);
+    } else if (/^-?\d+$/.test(v)) {
+      v = Number(v);
+    }
+    data[m[1]] = v;
   }
   return { frontmatter: data, body: text.slice(fm[0].length), raw: fm[1] };
 }
@@ -86,6 +92,12 @@ export async function lintBrief(text, { feature = null } = {}) {
     errors.push(...validate(schema, frontmatter).map((e) => `frontmatter ${e}`));
     if (feature && frontmatter.feature !== feature) {
       errors.push(`frontmatter.feature=${frontmatter.feature} 与目录名 ${feature} 不一致`);
+    }
+    const plats = frontmatter.platforms;
+    if (Array.isArray(plats)) {
+      if (new Set(plats).size !== plats.length) errors.push("frontmatter.platforms 存在重复平台");
+    } else if (plats !== undefined) {
+      errors.push(`frontmatter.platforms 必须是数组语法（如 platforms: [web] 或 platforms: [web, macos]），实际 ${JSON.stringify(plats)}`);
     }
   }
 
@@ -182,6 +194,7 @@ export async function lintBrief(text, { feature = null } = {}) {
       assumptions: assumptions.size,
       grill_rounds: frontmatter?.grill_rounds ?? null,
       status: frontmatter?.status ?? null,
+      platforms: Array.isArray(frontmatter?.platforms) ? frontmatter.platforms : [],
     },
   };
 }

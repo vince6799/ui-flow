@@ -12,7 +12,29 @@
 
 ---
 
-## 1.1.0 — 2025-01（进行中）
+## 2.0.0 — 2025-01（M6：协议 v2.0 多平台基座；破坏性主版本）
+
+### 决策门（已拍板，见 docs/PLAN.md M7）
+- D1 桌面栈 = **Tauri**；D2 移动栈 = React Native（默认）；D3 平台粒度 = **按平台拆 feature 分阶段解锁**；D4 截图产物 = 本地生成提交（默认）。
+
+### 协议 v2.0（破坏性）
+- `brief.md` frontmatter 必填 `platforms`（`web|macos|windows|linux|android|ios` 数组）。
+- `gate.json`：`schema_version: 2`；新增 `platforms[]`（ready 时同步自 brief）；`variants[].platform` 必填且 `path` 要求 `features/<f>/ui/<platform>/V<n>`；`approvals[].platform` 由状态机填入；每个声明平台必须有变体（`PLATFORM_VARIANT_MISSING` / `VARIANT_PLATFORM_UNDECLARED`）。
+- `api_integration.view_locks{<platform>: path}` + `view_verified{<platform>: bool}` 取代 `dom_lock_path` / `dom_verified`；集成必须覆盖全部声明平台（`VIEW_LOCK_MISSING` / `PLATFORM_VIEW_UNVERIFIED`）。
+- `history` 新增 `migrate` 事件；`scripts/migrate-v2.mjs`（`--dry-run`）自动迁移 `ui/V<n>` → `ui/web/V<n>`、`previews/<platform>/`、`dom-lock.json` → `view-lock.web.json`、brief/gate/variants/api-integration。
+- 目录布局：`features/<f>/ui/<platform>/V<n>`、`features/<f>/ui/_shared/`、`specs/<f>/previews/<platform>/`。
+
+### 令牌单一来源
+- `design/tokens.json` 为唯一真源；`scripts/gen-tokens.mjs` 生成 `design/tokens.css` + `design/generated/{swift,compose,winui,rn}`；`ui-flow-check` 新增 `tokens` 步骤（`--check` 校验一致性）。
+- 迷你 Schema 校验器补齐 `minProperties` / `uniqueItems`。
+
+### 配置模型
+- `ui-flow.config.json#platforms`：每个平台的 `stack` / `uiPackage` / `tierDirs` / `bannedImports` / `importPatterns` / `previewAdapter` / `viewLockKey`；`protocol_version: 2`；六个平台默认值内建。
+
+### 测试
+- `tests/platform-v2.test.mjs`（7 例）：brief platforms lint、多平台状态机、gate.mjs ready 平台校验、migrate-v2（dry-run/真实/幂等）、tokens 生成与漂移检测、config 平台模型。总计 58 个用例通过。
+
+## 1.1.0 — 2025-01
 
 ### 新增
 - `scripts/init.mjs`：一键激活。`npx github:vince6799/ui-flow init [--target] [--agents] [--copy] [--force] [--status]`，安装工具包、生成 Claude Code / Pi / Codex / Cursor 入口、校验无分叉；幂等，目标仓库拥有的文件默认保留。`package.json` 增加 `bin.ui-flow`。

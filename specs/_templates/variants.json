@@ -1,13 +1,14 @@
 [
   {
     "id": "V1",
+    "platform": "web",
     "title": "Baseline layout",
-    "path": "features/{{feature}}/ui/V1",
+    "path": "features/{{feature}}/ui/web/V1",
     "four_states": {
-      "empty": "specs/{{feature}}/previews/V1-empty.png",
-      "loading": "specs/{{feature}}/previews/V1-loading.png",
-      "error": "specs/{{feature}}/previews/V1-error.png",
-      "success": "specs/{{feature}}/previews/V1-success.png"
+      "empty": "specs/{{feature}}/previews/web/V1-empty.png",
+      "loading": "specs/{{feature}}/previews/web/V1-loading.png",
+      "error": "specs/{{feature}}/previews/web/V1-error.png",
+      "success": "specs/{{feature}}/previews/web/V1-success.png"
     },
     "checklist_ref": "specs/{{feature}}/checklist.md",
     "notes": ""

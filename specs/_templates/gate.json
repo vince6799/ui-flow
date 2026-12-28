@@ -1,6 +1,7 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "feature": "{{feature}}",
+  "platforms": ["web"],
   "state": "draft",
   "ui_approved": false,
   "approved_variant": null,

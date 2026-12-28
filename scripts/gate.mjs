@@ -14,10 +14,11 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import readline from "node:readline";
 import { fail, ok, parseArgs, usage, warn } from "./lib/cli.mjs";
-import { lintBrief } from "./lib/brief.mjs";
+import { lintBrief, parseFrontmatter } from "./lib/brief.mjs";
 import { checkAuditReportFile, checkDesignDirectionFile } from "./lib/contracts.mjs";
 import { INIT_HINT, isInitialized, loadConfig } from "./lib/config.mjs";
 import { isDir, isFile, nowIso, rel, resolveRoot, today } from "./lib/paths.mjs";
+import { PLATFORMS } from "./lib/platforms.mjs";
 import { GateError, assertGateShape, createGate, isApiAllowed, nowIso as isoNow, replayHistory, transition } from "./lib/state-machine.mjs";
 
 const USAGE = `ui-flow gate —— 功能级门禁状态机
@@ -171,6 +172,7 @@ await run(async () => {
       console.log(
         [
           `feature:         ${gate.feature}`,
+          `platforms:       ${(gate.platforms ?? []).join(", ")}`,
           `state:           ${gate.state}`,
           `ui_approved:     ${gate.ui_approved}`,
           `approved_variant:${gate.approved_variant ?? " (none)"}`,
@@ -202,7 +204,8 @@ await run(async () => {
       }
       const dd = await checkDesignDirectionFile(root, f, cfg);
       if (!dd.ok) fail(`design-direction.md 未通过契约（先运行 design-director）：\n  ${dd.errors.join("\n  ")}`);
-      const { gate: next } = await transition(gate, "ready", { variants }, { agentNames: cfg.agentNames });
+      const briefPlatforms = parseFrontmatter(await readFile(briefFile, "utf8")).frontmatter?.platforms;
+      const { gate: next } = await transition(gate, "ready", { variants, platforms: briefPlatforms }, { agentNames: cfg.agentNames });
       await writeGate(f, next);
       ok(`${f}: draft → ui_ready（${variants.map((v) => v.id).join(", ")}）。请人工审阅后执行 approve 或 reject`);
       break;
@@ -268,7 +271,11 @@ await run(async () => {
       if (!isApiAllowed(gate)) fail(`ui_approved !== true（state=${gate.state}），禁止接入 API`);
       const integration = JSON.parse(await readFile(path.join(root, args.integration), "utf8"));
       mustExist(integration.dto_map_path, "DTO 映射");
-      mustExist(integration.dom_lock_path, "DOM 锁");
+      if (!integration.view_locks || typeof integration.view_locks !== "object") fail("集成清单缺少 view_locks（平台 → 视图锁文件），v2.0 已取代 dom_lock_path");
+      for (const [p, lock] of Object.entries(integration.view_locks)) {
+        if (!PLATFORMS.includes(p)) fail(`view_locks 含未知平台：${p}`);
+        mustExist(lock, `${p} 视图锁`);
+      }
       for (const file of integration.files ?? []) mustExist(file, "集成产物");
       const { gate: next } = await transition(gate, "integrate", { integration }, { agentNames: cfg.agentNames, now: isoNow() });
       await writeGate(f, next);

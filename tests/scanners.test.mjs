@@ -108,7 +108,7 @@ test("目录边界：R1 夹带基础设施 / R2 未审批 api / R3 令牌 / 标�
 
   // R2：已审批 → 放行
   let g = createGate("orders", "2025-01-01T00:00:00Z");
-  g = (await transition(g, "ready", { variants: [{ id: "V1", title: "Orders baseline", path: "features/orders/ui/V1", four_states: { empty: "specs/orders/previews/V1-empty.png", loading: "specs/orders/previews/V1-loading.png", error: "specs/orders/previews/V1-error.png", success: "specs/orders/previews/V1-success.png" }, checklist_ref: "specs/orders/checklist.md" }] })).gate;
+  g = (await transition(g, "ready", { variants: [{ id: "V1", platform: "web", title: "Orders baseline", path: "features/orders/ui/web/V1", four_states: { empty: "specs/orders/previews/web/V1-empty.png", loading: "specs/orders/previews/web/V1-loading.png", error: "specs/orders/previews/web/V1-error.png", success: "specs/orders/previews/web/V1-success.png" }, checklist_ref: "specs/orders/checklist.md" }] })).gate;
   g = (await transition(g, "approve", { variant_id: "V1", by: "张三" }, { actorType: "human" })).gate;
   await write(path.join(root, "specs/orders/gate.json"), JSON.stringify(g));
   assert.equal((await checkBoundaries(root, cfg, ["features/orders/api/client.ts"])).ok, true);

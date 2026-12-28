@@ -112,10 +112,13 @@ npm test
 架构性变更（协议/Schema、状态机、门禁与边界规则、Tier 规则、平台栈、令牌、Skill 契约、CI 架构、门户安全模型）**必须先写 ADR**：`docs/adr/<feature>-<NNNN>-<slug>.md`（**编号带 feature 前缀防冲突**，如 `gate-0001`；模板 `_template.md`，索引 `README.md`），状态 `Proposed → 人工评审 Accepted → 实现`；被替代的 ADR 用 `supersedes`/`superseded_by` 双向引用；Agent 只能起草 Proposed，不得自评 Accepted。
 
 ```bash
-node scripts/check-adr.mjs                    # 校验全部 ADR、索引与替代链
+node scripts/check-adr.mjs                    # 校验全部 ADR、索引、替代链与 feature 门禁
+node scripts/check-adr.mjs --accept <feature>-0001 --by <姓名>   # 人工把 proposed ADR 置为 accepted（TTY 确认）
 node scripts/check-adr.mjs --sync-index       # 同步 docs/adr/README.md 索引
 node scripts/check-adr.mjs --changed <file> [--label adr-not-needed]   # 受保护路径变更需附 ADR 或 adr-not-needed 标签
 ```
+
+**工作流开发过程同样遵循 ADR**：业务功能在 `docs/adr/<feature>-NNNN-<slug>.md` 记录架构/设计决策（编号前缀 = feature 名）；`brief-griller` 起草 `proposed` → 人工 `ui-gatekeeper` 阶段 `check-adr --accept <id> --by <姓名>` 置 `accepted`；`gate ready` 要求存在该 feature ADR，`approve`/`integrate` 要求全部 accepted；`init` 会为业务仓库安装 `docs/adr/` 脚手架（模板 + README）。
 
 详见 `docs/adr/README.md`（SOP、何时必须写 ADR 速查表、状态流转图）。历史决策回填：`gate-0001`、`tier-0001`、`init-0001`、`platform-0001`、`tokens-0001`、`contracts-0001`、`portal-0001`、`toolkit-0001`；`adr-0001` 记录编号前缀规范。
 

@@ -7,7 +7,7 @@ order: 2
 
 # design-director — 定调子（变体之前）
 
-- 输入：`specs/<feature>/brief.md`（`status: ready`）
+- 输入：`specs/<feature>/brief.md`（`status: ready`）、`docs/adr/<feature>-*.md`（已记录的架构/设计决策，必须遵循）
 - 输出：`specs/<feature>/design-direction.md`——唯一调子文件，供 brief-to-variants 遵循、ui-audit-guidelines 作为审计基线
 - 不做：不写组件/CSS、不改 `design/tokens.css`、不产出变体、不创建 `api/`
 

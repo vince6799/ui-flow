@@ -1,6 +1,6 @@
 {
   "name": "ui-flow",
-  "version": "2.3.1",
+  "version": "2.4.0",
   "description": "Agent UI workflow toolkit: brief -> variants -> human gate -> API integration. One-command `init` activates skills for Claude Code / Codex / Pi / Cursor with gate state machine, component isolation and CI guardrails.",
   "type": "module",
   "license": "MIT",

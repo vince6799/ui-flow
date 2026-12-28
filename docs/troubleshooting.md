@@ -252,6 +252,12 @@ CI 的 `Agent shims in sync` 步骤即 `node scripts/sync-agents.mjs --check`，
 | `status=superseded 必须填写 superseded_by` / `未回引 supersedes` | 替代链单向或断链 | 旧 ADR：`status: superseded` + `superseded_by: ["新编号"]`；新 ADR：`supersedes: ["旧编号"]`（双向） |
 | `索引与 ADR 文件不一致` | 增/改 ADR 后未更新索引 | `node scripts/check-adr.mjs --sync-index` 后提交 |
 | `[ADR] 架构性变更缺少 ADR` | 改了 `scripts/lib/**`、`specs/_schemas/**`、`skills/**` 等受保护路径但同批无 `docs/adr/<feature>-NNNN-*.md` | 写 ADR（Proposed）并随 PR 提交；或 PR 加 `adr-not-needed` 标签并在 PR 描述说明理由 |
+| `feature x 缺少 ADR`（ready/check） | feature 没有 `docs/adr/x-NNNN-*.md` | 由 brief-griller 起草（或手写）`docs/adr/x-0001-<slug>.md`（status proposed）；编号前缀必须是 feature 名 |
+| `FEATURE_ADR_NOT_ACCEPTED`（approve） | feature ADR 仍为 proposed | 人工审阅后执行 `node scripts/check-adr.mjs --accept x-0001 --by <姓名>`（Agent 不得代劳）；全部 ADR accepted 后再 approve |
+| `ADR_NOT_PROPOSED`（accept） | ADR 已是 accepted/rejected 等 | 仅 proposed 可 accept；已 accepted 无需重复 |
+| `AGENT_NAME_REJECTED`（accept） | `--by` 填了 Agent 名 | 填真实人工姓名；Accepted 必须由人设置 |
+| `「accept ...」必须由人工执行` | 非 TTY 且未设 `UI_FLOW_HUMAN_CONFIRM=yes` | 在终端交互运行（输入 yes），或由人工显式设置环境变量 |
+| 审批后新增 proposed ADR 导致 integrate 失败 | integrate 复检所有 feature ADR 需 accepted | 人工 accept 新 ADR 后重跑 integrate |
 | 业务仓库运行 `check` 没有 `adr` 步骤 | 未启用 `docs/adr`（`init` 把 ADR 参考放在 `docs/ui-flow/adr/`） | 需要 ADR 制度时在业务仓库建 `docs/adr/`（复制 `docs/ui-flow/adr/` 的模板与索引）；否则自动跳过 |
 | `check-adr --changed` 没触发覆盖检查 | 没有传 `--changed` / `--base` | 本地用 `--changed <list-file>`，CI 在 PR 步骤用 `--base origin/<base>` |
 

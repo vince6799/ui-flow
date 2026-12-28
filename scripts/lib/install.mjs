@@ -25,6 +25,7 @@ export const OWNED = Object.freeze([
   { from: "design/tokens.css", to: "design/tokens.css" },
   { from: ".github/CODEOWNERS", to: ".github/CODEOWNERS" },
   { from: ".claude-plugin/plugin.json", to: ".claude-plugin/plugin.json" },
+  { from: "specs/_templates/adr", to: "docs/adr", dir: true },
   { from: "packages/ui", to: "packages/ui", dir: true },
   { from: "packages/ui-desktop", to: "packages/ui-desktop", dir: true },
   { from: "packages/ui-mobile", to: "packages/ui-mobile", dir: true },
@@ -34,7 +35,7 @@ export const CLAUDE_MD = `@AGENTS.md
 
 本仓库已通过 \`ui-flow init\` 初始化（UI 开发 workflow）。**先确认 \`ui-flow.config.json\` 与 \`skills/\` 存在**；若不存在，请在本仓库（执行 UI 开发的仓库）运行：\n\n\`\`\`bash\nnpx github:vince6799/ui-flow init\n\`\`\`
 
-改动前先读 \`specs/README.md\`；架构性变更先写 ADR（\`docs/adr/README.md\`，业务仓库参考 \`docs/ui-flow/adr/README.md\`）；修改 \`skills/*/SKILL.md\` 后必须运行 \`node scripts/sync-agents.mjs\`；提交前 \`node scripts/ui-flow-check.mjs\`。
+改动前先读 \`specs/README.md\`；架构性变更与功能架构/设计决策都先写 ADR（功能 ADR 用 \`docs/adr/<feature>-NNNN-*.md\`，由 \`brief-griller\` 起草 Proposed、人工 \`check-adr --accept\` 置 Accepted；SOP 见 \`docs/adr/README.md\`、参考 \`docs/ui-flow/adr/README.md\`）；修改 \`skills/*/SKILL.md\` 后必须运行 \`node scripts/sync-agents.mjs\`；提交前 \`node scripts/ui-flow-check.mjs\`。
 `;
 
 const SKIP = /(^|\/)(node_modules|\.git|\.DS_Store)(\/|$)/;

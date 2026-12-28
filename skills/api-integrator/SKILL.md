@@ -33,6 +33,10 @@ node scripts/gate.mjs assert-api-allowed --feature <feature>
 
 后续任何改动不得删除/重命名这些 testid，不得改变 `parent` 关系。
 
+### 1.5 · 工作流 ADR（遵循 ADR 开发流程）
+
+若集成涉及新的架构/设计决策（DTO 映射策略、视图锁键名约定、冲突处理方案等），新增 `docs/adr/<feature>-NNNN-<slug>.md`（`status: proposed`，编号前缀 = feature 名）并交人工 `--accept`；`gate integrate` 要求该 feature 全部 ADR 为 `accepted`。
+
 ### 2 · OpenAPI → DTO 映射
 
 读取接口定义，写 `specs/<feature>/api-map.json`：

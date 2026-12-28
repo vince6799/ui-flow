@@ -4,6 +4,7 @@
 import { readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { checkAuditReportFile } from "./contracts.mjs";
+import { checkFeatureAdrGate } from "./adr.mjs";
 import { GateError, nowIso, transition } from "./state-machine.mjs";
 import { isFile, rel } from "./paths.mjs";
 
@@ -106,6 +107,9 @@ export async function approveFeature(root, cfg, feature, opts = {}) {
   }
 
   if (confirm) await confirm(`approve ${feature} variant ${variant_id} by ${by}${waive ? `（豁免 ${blockers} 个 blocker：${waive.reason}）` : ""}`);
+
+  const feAdr = await checkFeatureAdrGate(root, feature, { stage: "approve" });
+  if (!feAdr.ok) throw new ActionError("FEATURE_ADR_NOT_ACCEPTED", `feature ADR 校验未通过：\n  ${feAdr.errors.join("\n  ")}`, 400);
 
   if (platform !== undefined && platform !== null) {
     const v = (gate.variants ?? []).find((x) => x.id === variant_id);

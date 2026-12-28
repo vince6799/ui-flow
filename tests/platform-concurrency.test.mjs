@@ -10,7 +10,8 @@ import { spawnSync } from "node:child_process";
 import { checkBoundaries, gitChangedFiles } from "../scripts/check-boundaries.mjs";
 import { loadConfig } from "../scripts/lib/config.mjs";
 import { addPlatforms, startPlatforms } from "../scripts/platforms.mjs";
-import { check, cleanup, gate, git, goodBrief, makeFixture, write, writeAuditReport, writeDesignDirection, writeVariants } from "./helpers/fixture.mjs";
+import { check, cleanup, ensureAdrScaffold, gate, git, goodBrief, makeFixture, write, writeAuditReport, writeDesignDirection, writeVariants } from "./helpers/fixture.mjs";
+import { syncAdrIndex } from "../scripts/lib/adr.mjs";
 
 let app, cfg;
 const wts = [];
@@ -25,6 +26,7 @@ before(async () => {
   git(app, "config", "user.email", "t@example.com");
   git(app, "config", "user.name", "tester");
   await write(path.join(app, "README.md"), "# app\n");
+  await ensureAdrScaffold(app);
   git(app, "add", "-A");
   git(app, "commit", "-q", "-m", "init");
 });
@@ -44,7 +46,7 @@ async function prepPlatformFeature(wt, feature, platform) {
   assert.equal(gate(["init", "--feature", feature], { root: wt }).status, 0);
   await writeDesignDirection(wt, feature);
   await writeAuditReport(wt, feature, "V1", {}, { platform });
-  await writeVariants(wt, feature, { id: "V1", platform });
+  await writeVariants(wt, feature, { id: "V1", platform, adrSync: false });
   const r = gate(["ready", "--feature", feature, "--variants", `specs/${feature}/variants.json`], { root: wt });
   assert.equal(r.status, 0, r.stderr);
 }
@@ -106,6 +108,7 @@ test("D3=B 拆 feature 并行：各自独立审批/打回互不串写，API 门�
   // 各平台 feature 独立 gate；features 下 api 只存在各自目录
   assert.ok(existsSync(path.join(app, "specs/orders-web/gate.json")) && existsSync(path.join(app, "specs/orders-macos/gate.json")) && existsSync(path.join(app, "specs/orders-android/gate.json")));
   // 主分支静态检查通过（含 platforms/tokens/outputs 步骤）
+  await syncAdrIndex(app);
   const final = check([], { root: app });
   assert.equal(final.status, 0, final.stdout + final.stderr);
   assert.ok(final.stdout.includes("platforms    启用：web, macos, android"), final.stdout);

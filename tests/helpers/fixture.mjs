@@ -1,5 +1,7 @@
 // 测试夹具：在临时目录创建一个符合 ui-flow 布局的“业务仓库”。
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { syncAdrIndex } from "../../scripts/lib/adr.mjs";
+import { isFile } from "../../scripts/lib/paths.mjs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -185,7 +187,88 @@ export async function writeAuditReport(root, feature, variant = "V1", overrides 
   return rel;
 }
 
-export async function writeVariants(root, feature, { id = "V1", platform = "web", append = false } = {}) {
+
+export function goodFeatureAdr(feature, { id = `${feature}-0001`, status = "accepted" } = {}) {
+  return `---
+adr: "${id}"
+title: "${feature} UI 决策"
+status: ${status}
+date: 2025-01-01
+deciders: [${status === "accepted" ? "vince6799" : "pending-review"}]
+related: [${feature}]
+---
+
+# ADR-${id}
+
+## 背景与问题
+
+${feature} 的架构与交互决策记录。
+
+## 约束
+
+- 遵循 ui-flow 门禁与组件隔离
+
+## 候选方案
+
+### 方案 A：采用当前方案（已采纳）
+
+- 说明：按 brief/design-direction 实现
+- 优点：与企业控制台规范一致
+- 缺点：需遵循契约
+
+### 方案 B：自由发挥（被拒）
+
+- 说明：不记录决策、不做审计
+- 优点：快
+- 缺点：不可追溯、易返工
+- 被拒原因：工作流要求决策留痕并保持跨 Agent 一致
+
+## 决策
+
+采用方案 A。
+
+## 后果
+
+### 正面
+
+- 决策可追溯
+
+### 负面 / 风险
+
+- 需维护 ADR
+
+## 迁移与兼容
+
+无破坏性变更。
+
+## 回滚
+
+修改实现并新增 ADR 记录。
+`;
+}
+
+export async function ensureAdrScaffold(root) {
+  const readme = path.join(root, "docs/adr/README.md");
+  if (isFile(readme)) return;
+  await mkdir(path.join(root, "docs/adr"), { recursive: true });
+  await cp(path.join(REPO, "specs/_templates/adr/README.md"), readme);
+  await cp(path.join(REPO, "specs/_templates/adr/_template.md"), path.join(root, "docs/adr/_template.md"));
+}
+
+export async function writeFeatureAdr(root, feature, { id = `${feature}-0001`, status = "accepted", sync = true } = {}) {
+  await ensureAdrScaffold(root);
+  const slug = "ui-decisions";
+  await write(path.join(root, `docs/adr/${id}-${slug}.md`), goodFeatureAdr(feature, { id, status }));
+  if (sync) {
+    try {
+      await syncAdrIndex(root);
+    } catch {}
+  }
+  return `docs/adr/${id}-${slug}.md`;
+}
+
+export async function writeVariants(root, feature, { id = "V1", platform = "web", append = false, adr = "accepted", adrSync = true } = {}) {
+  if (adr !== "none") await writeFeatureAdr(root, feature, { id: `${feature}-0001`, status: adr, sync: adrSync });
   const preview = path.join(root, "specs", feature, "previews", platform);
   for (const s of ["empty", "loading", "error", "success"]) await touch(path.join(preview, `${id}-${s}.png`));
   await write(path.join(root, "specs", feature, "checklist.md"), "# checklist\n");

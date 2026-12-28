@@ -131,6 +131,7 @@
 - [x] **AGENTS.md / CLAUDE.md / skills 协作约束**：硬规则新增「架构性变更先写 ADR（Proposed → Accepted → 实现）；不得跳过 ADR 直接改协议/门禁」；Agent 起草 ADR 时不得自评为 Accepted（Accepted 由人工评审后设置，类比 approve 的人工属性）。
 - [x] **测试 `tests/adr.test.mjs`**：模板/编号/索引一致性；superseded 链；候选方案不足 2 个被拒；受保护路径变更无 ADR 时 CI 步骤失败、带 `adr-not-needed` 放行；历史回填 ADR 全部通过校验。
 - [x] **文档**：`docs/adr/README.md`（流程 SOP + 何时需要 ADR 的速查表 + 状态流转图）；`docs/CHANGELOG.md` 记录 2.3.0；README 增加 ADR 章节与命令。
+- [x] **工作流 feature ADR（v2.4 扩展）**：`ui-flow` 工作流开发过程同样遵循 ADR —— 业务功能在 `docs/adr/<feature>-NNNN-<slug>.md` 记录决策（编号前缀 = 具体 feature 名，见 `adr-0002`）；`brief-griller` 起草 proposed；人工 `check-adr --accept <id> --by <姓名>` 置 accepted（TTY 确认、Agent 名黑名单）；`gate ready` 需存在、`approve`/`integrate` 需全部 accepted；`ui-flow-check` 的 `adr` 步骤按 state 复查；`init` 安装 `docs/adr/` 脚手架；Skills、`specs/README.md §2.2.0`、AGENTS 规则第 9 条与 `tests/workflow-adr.test.mjs` 齐全。
 
 ---
 
@@ -151,6 +152,7 @@
 13. 【v2.1】**Web 门户闭环**：通过 Server Web 页面可完整走完「浏览 feature → 审阅 brief/调子/四态截图/审计 → approve 或 reject → `gate.json` 更新」；approve/reject 必须带人工确认字段与本机 token；与 CLI 审批产生的 `gate.json` 字段（state、approvals/rejections、history、audit_waiver）逐项一致。
 14. 【v2.1】**审批防绕过**：无 token → 401；缺交互确认 → 403；blocker 无 waiver → 400；Agent 名 `--by` 拒绝；server 只监听 127.0.0.1（除显式 `--host` 且打印风险提示）；仅写 `specs/<feature>/gate.json`；零新增运行时依赖。
 15. 【v2.2】**ADR 全程遵循**：100% 的架构性变更（协议 Schema、状态机、门禁规则、Tier 规则、平台栈、令牌、Skill 契约、CI 架构、门户安全模型）在实现前有对应 ADR（Proposed → Accepted），PR 中附 ADR 链接；回填 ADR 覆盖已交付关键决策（gate-0001、tier-0001、init-0001、platform-0001、tokens-0001、contracts-0001、portal-0001、toolkit-0001；adr-0001 编号前缀规范）。
+17. 【v2.2/v2.4】**工作流遵循 ADR**：每个功能 `ready` 前存在 `docs/adr/<feature>-NNNN-*.md`（前缀=feature 名）、`approve`/`integrate` 前该功能全部 ADR 为 `accepted`；Accepted 仅人工 `check-adr --accept` 可设置（Agent 名/非 TTY 被拒）；`ui-flow-check` 的 `adr` 步骤按 state 强制；`init` 为业务仓库安装 `docs/adr/` 脚手架。
 16. 【v2.2】**ADR 校验有效**：`adr` 检查步骤 100% 拦截：编号不连续/重复、缺必填字段、候选方案 <2、索引不一致、`superseded` 断链、受保护路径变更无 ADR 且无 `adr-not-needed` 标签；`accepted` 不可由 Agent 自动设置。
 
 ---

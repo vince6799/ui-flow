@@ -12,6 +12,16 @@
 
 ---
 
+## 2.4.0 — 2025-01（工作流全过程遵循 ADR —— feature ADR）
+
+- **工作流 feature ADR**：业务功能开发过程同样遵循 ADR —— 在 `docs/adr/<feature>-NNNN-<slug>.md` 记录架构/设计决策，**编号前缀 = 具体 feature 名**（feature 内序号连续；工具包主题前缀如 `gate-` 同样支持）。见 ADR `adr-0002`。
+- 门禁联动：`gate.mjs ready` 要求存在该 feature 的 ADR（proposed 即可）；`approve` 与 `integrate` 要求该 feature 的**所有 ADR 为 accepted**（`FEATURE_ADR_NOT_ACCEPTED`）；`brief-to-variants`/`design-director`/`api-integrator` 读取并遵循 feature ADR；api 集成产生新架构决策需新增 ADR 并人工 accept。
+- 人工 Accepted：`scripts/check-adr.mjs --accept <id> --by <人工姓名>`（TTY 交互确认或 `UI_FLOW_HUMAN_CONFIRM=yes`；Agent 名黑名单拒绝；仅 `proposed → accepted`；写入 deciders/date 并自动同步索引）。Agent 只能起草 proposed。
+- `scripts/lib/adr.mjs`：`loadFeatureAdrs` / `checkFeatureAdrGate(stage)` / `acceptAdr`；`ui-flow-check` 的 `adr` 步骤按 `gate.state` 复查 feature ADR（`ui_ready` 需存在、`ui_approved/api_integrated` 需全部 accepted）。
+- 业务仓库脚手架：`ui-flow init` OWNED 安装 `docs/adr/`（模板 + README：工作流 ADR 流程 + 索引标记）。
+- Skill/协议/规则：`brief-griller`（起草 proposed + `references/adr.md`）、`design-director`/`brief-to-variants`（读取遵循）、`ui-gatekeeper`（呈审列出 ADR 与人工 accept 命令）、`api-integrator`（1.5 节）、`specs/README.md §2.2.0`、AGENTS 硬规则第 9 条、安装生成的 `CLAUDE.md`。
+- 文档：README、getting-started（§2.4.0 工作流 ADR）、troubleshooting §12 新 6 条；测试 `tests/workflow-adr.test.mjs` 4 例 + `tests/helpers/fixture.mjs` 自动生成 accepted feature ADR/索引，总计 86 个用例。
+
 ## 2.3.1 — 2025-01（ADR 编号加 feature 前缀防冲突）
 
 - **ADR 编号规则改为 `<feature>-<NNNN>`**（如 `gate-0001`、`adr-0001`）：文件名 `<feature>-<NNNN>-<slug>.md`，frontmatter `adr` 与文件名完整编号一致；**同一 feature 内序号从 0001 连续递增，不同 feature 允许相同序号**（并行分支/不同主题不再争抢全局号码，见 ADR `adr-0001`）。

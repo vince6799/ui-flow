@@ -11,7 +11,8 @@ import { appendFile, readFile, rm, writeFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { checkBoundaries, gitChangedFiles } from "../scripts/check-boundaries.mjs";
 import { loadConfig } from "../scripts/lib/config.mjs";
-import { check, cleanup, gate, git, goodBrief, makeFixture, write, writeIntegration, writeAuditReport, writeDesignDirection, writeVariants } from "./helpers/fixture.mjs";
+import { check, cleanup, ensureAdrScaffold, gate, git, goodBrief, makeFixture, write, writeIntegration, writeAuditReport, writeDesignDirection, writeVariants } from "./helpers/fixture.mjs";
+import { syncAdrIndex } from "../scripts/lib/adr.mjs";
 
 let app;
 let cfg;
@@ -25,6 +26,7 @@ before(async () => {
   git(app, "config", "user.email", "t@example.com");
   git(app, "config", "user.name", "tester");
   await write(path.join(app, "README.md"), "# app\n");
+  await ensureAdrScaffold(app);
   git(app, "add", "-A");
   git(app, "commit", "-q", "-m", "init");
 });
@@ -47,7 +49,7 @@ test("3 个并发 worktree：阻断 / 阻断 / 打回清理，合并后无串写
   // ---------- alpha：完整流程 → 已审批放行 → 人工打回 + 清理 ----------
   assert.equal(gate(["init", "--feature", "alpha"], { root: alpha }).status, 0);
   await write(path.join(alpha, "specs/alpha/brief.md"), goodBrief("alpha"));
-  await writeVariants(alpha, "alpha");
+  await writeVariants(alpha, "alpha", { adrSync: false });
   await writeDesignDirection(alpha, "alpha");
   await writeAuditReport(alpha, "alpha", "V1");
   assert.equal(gate(["ready", "--feature", "alpha", "--variants", "specs/alpha/variants.json"], { root: alpha }).status, 0);
@@ -112,7 +114,7 @@ test("3 个并发 worktree：阻断 / 阻断 / 打回清理，合并后无串写
   // ---------- beta 修复：删 api → 走完审批 → 再提交 api → 合并 ----------
   await rm(path.join(beta, "features/beta/api"), { recursive: true });
   await write(path.join(beta, "specs/beta/brief.md"), goodBrief("beta"));
-  await writeVariants(beta, "beta");
+  await writeVariants(beta, "beta", { adrSync: false });
   await writeDesignDirection(beta, "beta");
   await writeAuditReport(beta, "beta", "V1");
   assert.equal(gate(["ready", "--feature", "beta", "--variants", "specs/beta/variants.json"], { root: beta }).status, 0);
@@ -137,6 +139,7 @@ test("3 个并发 worktree：阻断 / 阻断 / 打回清理，合并后无串写
   assert.equal(gb.approvals[0].by, "李四");
   assert.equal(JSON.parse(readFileSync(path.join(app, "specs/alpha/gate.json"), "utf8")).state, "draft", "alpha 的状态不得被 beta 的审批串写");
   assert.ok(!existsSync(path.join(app, "features/alpha/api")), "main 上不得有 alpha 的脏 api 产物");
+  await syncAdrIndex(app);
   const final = check([], { root: app });
   assert.equal(final.status, 0, final.stdout + final.stderr);
   assert.ok(final.stdout.includes("gate         3 份 gate"));

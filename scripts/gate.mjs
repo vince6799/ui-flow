@@ -17,6 +17,7 @@ import { fail, ok, parseArgs, usage, warn } from "./lib/cli.mjs";
 import { lintBrief, parseFrontmatter } from "./lib/brief.mjs";
 import { checkAuditReportFile, checkDesignDirectionFile } from "./lib/contracts.mjs";
 import { ActionError, approveFeature, rejectFeature } from "./lib/approve.mjs";
+import { checkFeatureAdrGate } from "./lib/adr.mjs";
 import { INIT_HINT, isInitialized, loadConfig } from "./lib/config.mjs";
 import { isDir, isFile, nowIso, rel, resolveRoot, today } from "./lib/paths.mjs";
 import { PLATFORMS } from "./lib/platforms.mjs";
@@ -205,6 +206,8 @@ await run(async () => {
       }
       const dd = await checkDesignDirectionFile(root, f, cfg);
       if (!dd.ok) fail(`design-direction.md 未通过契约（先运行 design-director）：\n  ${dd.errors.join("\n  ")}`);
+      const feAdr = await checkFeatureAdrGate(root, f, { stage: "ready" });
+      if (!feAdr.ok) fail(`feature ADR 校验未通过（工作流遵循 ADR：先写 docs/adr/${f}-NNNN-*.md 的 Proposed）：\n  ${feAdr.errors.join("\n  ")}`);
       const briefPlatforms = parseFrontmatter(await readFile(briefFile, "utf8")).frontmatter?.platforms;
       if (Array.isArray(briefPlatforms)) {
         const enabled = Array.isArray(cfg.enabledPlatforms) && cfg.enabledPlatforms.length ? cfg.enabledPlatforms : ["web"];
@@ -277,6 +280,8 @@ await run(async () => {
         mustExist(lock, `${p} 视图锁`);
       }
       for (const file of integration.files ?? []) mustExist(file, "集成产物");
+      const feAdr = await checkFeatureAdrGate(root, f, { stage: "integrate" });
+      if (!feAdr.ok) fail(`feature ADR 校验未通过（接入前所有 feature ADR 须为 accepted）：\n  ${feAdr.errors.join("\n  ")}`);
       const { gate: next } = await transition(gate, "integrate", { integration }, { agentNames: cfg.agentNames, now: isoNow() });
       await writeGate(f, next);
       ok(`${f}: ui_approved → api_integrated（${integration.files.length} 个文件）`);

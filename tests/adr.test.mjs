@@ -84,10 +84,10 @@ test("本仓库 ADR：回填 8 篇（feature 前缀）+ adr-0001，格式/索引
   const cfg = await loadConfig(REPO);
   const r = await validateAdrDir(REPO, { adrDir: ADR_DIR, cfg });
   assert.equal(r.ok, true, r.errors.join("\n"));
-  assert.equal(r.adrs.length, 9);
+  assert.equal(r.adrs.length, 10);
   const ids = r.adrs.map((a) => a.adr).sort();
   assert.deepEqual(ids, [
-    "adr-0001", "contracts-0001", "gate-0001", "init-0001", "platform-0001",
+    "adr-0001", "adr-0002", "contracts-0001", "gate-0001", "init-0001", "platform-0001",
     "portal-0001", "tier-0001", "tokens-0001", "toolkit-0001",
   ]);
   // 每个编号都带 feature 前缀（<feature>-<NNNN>）
@@ -211,7 +211,7 @@ test("ADR 索引一致性：未同步被拦；--sync-index 同步后通过；渲
   let r = await validateAdrDir(d, { adrDir: ADR_DIR, cfg });
   assert.ok(r.errors.some((e) => e.includes("索引与 ADR 文件不一致")), r.errors.join("\n"));
   const n = await syncAdrIndex(d);
-  assert.equal(n, 10);
+  assert.equal(n, 11);
   r = await validateAdrDir(d, { adrDir: ADR_DIR, cfg });
   assert.equal(r.ok, true, r.errors.join("\n"));
   const readme = await readFile(path.join(d, ADR_DIR, "README.md"), "utf8");

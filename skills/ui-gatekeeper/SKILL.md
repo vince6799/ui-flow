@@ -28,6 +28,13 @@ node scripts/scan-imports.mjs                             # 无裸导入
 node scripts/check-tiers.mjs                              # 降级已登记
 test ! -d features/<feature>/api && echo "no api/ dir"    # 变体阶段不得有 api/
 node scripts/skill-output-check.mjs audit-report --feature <feature>   # 审计契约通过
+node scripts/check-adr.mjs                                 # feature ADR 存在且格式/索引有效
+```
+
+**工作流遵循 ADR**：呈审前确认 `docs/adr/<feature>-*.md` 存在并列入 checklist；`approve` 要求该 feature 的所有 ADR 为 `accepted`。Agent 只能起草 `proposed`；由**人工**审阅 ADR 后执行：
+
+```bash
+node scripts/check-adr.mjs --accept <feature>-0001 --by <你的姓名>   # 终端交互确认，Agent 不得执行
 ```
 
 **呈审前必须调用 `ui-audit-guidelines`**（或读取已有的 `specs/<feature>/audit-report.json`）：以 `design-direction.md` 为基线，产出 `audit-report.json` + `audit-report.md`。审计只报告不改 DOM。
@@ -53,7 +60,7 @@ node scripts/skill-output-check.mjs audit-report --feature <feature>   # 审计�
   V2  empty/loading/error/success
 验收清单：specs/<feature>/checklist.md
 
-通过 → 在终端执行（需 audit 0 blocker；若有 blocker 需人工加 --waive-audit "<原因≥8字>"；`--platform` 必须与变体平台一致）：
+通过 → 在终端执行（需 audit 0 blocker；若有 blocker 需人工加 --waive-audit "<原因≥8字>"；`--platform` 必须与变体平台一致；feature ADR 全部 accepted，否则先由人工 `check-adr.mjs --accept <id> --by <姓名>`）：
   node scripts/gate.mjs approve --feature <feature> --by <你的姓名> --variant V2 --platform <platform> --checklist specs/<feature>/checklist.md
 打回 → 在终端执行：
   node scripts/gate.mjs reject --feature <feature> --by <你的姓名> --reason "<原因，≥8 字>" --purge

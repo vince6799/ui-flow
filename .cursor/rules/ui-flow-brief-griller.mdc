@@ -50,7 +50,8 @@ Round 1/2 — 请回复选项字母（例：1B 2A）。不回复的题将采用 
 
 ### Phase 3 · 收敛
 满足任一条件即停止拷问：没有 `confidence: low` 的假设；或 `grill_rounds == 2`。
-1. 把 `status` 改为 `ready`，再次 lint 至零错误。
+1. **feature ADR（工作流遵循 ADR）**：把架构/设计决策写成 `docs/adr/<feature>-NNNN-<slug>.md`（`status: proposed`，编号前缀 = feature 名，候选方案 ≥2），格式与命令见 `references/adr.md`；`gate ready` 要求存在该 feature 的 ADR。
+2. 把 `status` 改为 `ready`，再次 lint 至零错误。
 2. 输出摘要：AC 数、决策数、剩余 ASSUMPTION 列表（含 default）。
 
 ## 输出自检（全部为真才可结束）

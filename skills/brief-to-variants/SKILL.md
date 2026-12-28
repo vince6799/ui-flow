@@ -7,7 +7,7 @@ order: 3
 
 # brief-to-variants — brief → 多变体（纯 Mock）
 
-- 输入：`specs/<feature>/brief.md`（**只读契约**，`status: ready`）
+- 输入：`specs/<feature>/brief.md`（**只读契约**，`status: ready`）· `docs/adr/<feature>-*.md`（feature ADR 决策）
 - 输出：
   - `features/<feature>/ui/<platform>/V1`、`V2`（可选 `V3`）—— 可独立预览的 Mock 页面（v2.0：按平台分目录；平台来自 brief `platforms`）
   - `specs/<feature>/previews/<platform>/V<n>-{empty,loading,error,success}.png`

@@ -123,6 +123,12 @@ node scripts/gate.mjs approve --feature <f> --by <姓名> --variant V<n>        
 
 > 审计有 blocker 时 `approve` 被拒绝；建议人工 `reject` 交回 brief-to-variants。确需带阻塞项合并的，由**人工**加 `--waive-audit "<原因≥8字>"`，写入 `approvals[].audit_waiver`。
 
+### 2.4.0 工作流 ADR（功能开发遵循 ADR）
+
+- 每个功能在 `docs/adr/<feature>-NNNN-<slug>.md` 记录架构/设计决策（编号前缀 = 具体 feature 名；`init` 已装 `docs/adr/` 脚手架）。
+- `brief-griller` 起草 `status: proposed`（Agent 只能 proposed）→ `ui-gatekeeper` 呈审 → **人工**审阅后执行 `node scripts/check-adr.mjs --accept <feature>-0001 --by <姓名>`（TTY 确认）→ `gate approve` 才会通过。
+- `gate ready` 要求存在该 feature ADR；`gate approve`/`integrate` 要求全部 `accepted`；`ui-flow-check` 的 `adr` 步骤按 gate.state 复查。
+
 ### 2.4.1 Web 审批（`ui-flow serve`，与 CLI 等价）
 
 ```bash

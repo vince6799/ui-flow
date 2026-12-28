@@ -6,7 +6,7 @@ import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { checkBoundaries, gitChangedFiles } from "./check-boundaries.mjs";
 import { checkToolkitScope, isToolkitRepo } from "./check-scope.mjs";
-import { ADR_DIR, checkAdrCoverage, validateAdrDir } from "./lib/adr.mjs";
+import { ADR_DIR, checkAdrCoverage, checkFeatureAdrGate, validateAdrDir } from "./lib/adr.mjs";
 import { checkAuditReportFile, checkDesignDirectionFile } from "./lib/contracts.mjs";
 import { checkTokens } from "./gen-tokens.mjs";
 import { PLATFORMS } from "./lib/platforms.mjs";
@@ -172,6 +172,16 @@ await step("adr", async () => {
   if (!enabled) return { ok: true, skipped: true, summary: "未启用 docs/adr，跳过", violations: [] };
   const dirRes = await validateAdrDir(root, { adrDir: ADR_DIR, cfg });
   const violations = [...dirRes.errors];
+  for (const f of await listSpecDirs()) {
+    const gf = path.join(root, cfg.specsDir, f, "gate.json");
+    if (!isFile(gf)) continue;
+    let g;
+    try { g = JSON.parse(await readFile(gf, "utf8")); } catch { continue; }
+    if (!g.state || g.state === "draft") continue;
+    const stage = g.state === "ui_ready" ? "ready" : "approve";
+    const fa = await checkFeatureAdrGate(root, f, { stage });
+    violations.push(...fa.errors.map((e) => `${cfg.specsDir}/${f}/gate.json: ${e}`));
+  }
   let coverageNote = "";
   if (changedFiles) {
     const cov = checkAdrCoverage(changedFiles, { labels, adrDir: ADR_DIR });

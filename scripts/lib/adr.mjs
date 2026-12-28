@@ -2,6 +2,7 @@
 // 规则见 docs/adr/README.md 与本文件；编号 NNNN-<slug>.md，frontmatter + 固定章节。
 
 import { readdir, readFile, writeFile } from "node:fs/promises";
+import { today } from "./paths.mjs";
 import path from "node:path";
 import { effective, parseFrontmatter, splitSections } from "./brief.mjs";
 import { isFile, matchAny, toPosix } from "./paths.mjs";
@@ -262,6 +263,93 @@ export function checkAdrCoverage(changedFiles, { labels = [], adrDir = ADR_DIR }
       `[ADR] 架构性变更缺少 ADR：以下路径属于受保护/架构路径，但同批变更未新增或修改 ${adrDir}/NNNN-*.md：\n    ${protectedHits.slice(0, 8).join("\n    ")}${protectedHits.length > 8 ? "\n    …" : ""}\n  → 先提交 ADR（Proposed → 人工评审 Accepted），或在 PR 标注 "adr-not-needed" 并说明理由`,
     ],
   };
+}
+
+// ─────────────────────────────────────────────────────────────
+// 工作流 Feature ADR（v2.3 扩展）：feature 开发过程也必须遵循 ADR。
+//   docs/adr/<feature>-NNNN-<slug>.md  —— 编号前缀 = feature 名
+//   ready     : 至少 1 篇该 feature 的 ADR（proposed 即可）
+//   approve / integrate : 该 feature 的所有 ADR 必须 status=accepted（人工 accept）
+// ─────────────────────────────────────────────────────────────
+
+/** 读取某个 feature 前缀的全部 ADR（编号前缀为 <feature>-NNNN）。 */
+export async function loadFeatureAdrs(root, feature, { adrDir = ADR_DIR } = {}) {
+  const dir = path.join(root, adrDir);
+  const files = (await readdir(dir).catch(() => [])).filter((f) => {
+    const m = ADR_FILE_RE.exec(f);
+    return m && m[1] === feature;
+  }).sort();
+  const adrs = [];
+  for (const file of files) {
+    const text = await readFile(path.join(dir, file), "utf8");
+    adrs.push({ ...parseAdr(text), file, text });
+  }
+  return adrs;
+}
+
+/**
+ * 工作流门禁对 feature ADR 的检查。
+ * @param {"ready"|"approve"|"integrate"} stage
+ * @returns {Promise<{ok:boolean, errors:string[], adrs:object[]}>}
+ */
+export async function checkFeatureAdrGate(root, feature, { stage = "ready", adrDir = ADR_DIR } = {}) {
+  const errors = [];
+  const adrs = await loadFeatureAdrs(root, feature, { adrDir });
+  if (adrs.length === 0) {
+    errors.push(`feature ${feature} 缺少 ADR：需要 docs/adr/${feature}-NNNN-<slug>.md（架构/设计决策先写 Proposed，由 brief-griller 生成；人工确认 Accepted：node scripts/check-adr.mjs --accept ${feature}-0001 --by <姓名>）`);
+    return { ok: false, errors, adrs };
+  }
+  for (const a of adrs) {
+    if (!a.title || !ADR_STATUSES.includes(a.status)) errors.push(`${a.file}: ADR 格式无效（title/status）`);
+  }
+  if (stage === "approve" || stage === "integrate") {
+    const notAccepted = adrs.filter((a) => a.status !== "accepted");
+    if (notAccepted.length) {
+      errors.push(
+        `feature ${feature} 的 ADR 必须全部为 accepted 才能 ${stage}：` +
+          notAccepted.map((a) => `${a.adr}(${a.status})`).join(", ") +
+          `\n  → 由人工审阅后设置 Accepted：node scripts/check-adr.mjs --accept <id> --by <姓名>`,
+      );
+    }
+  }
+  return { ok: errors.length === 0, errors, adrs };
+}
+
+export class AdrActionError extends Error {
+  constructor(code, message, status = 400) {
+    super(message);
+    this.name = "AdrActionError";
+    this.code = code;
+    this.status = status;
+  }
+}
+
+/** 人工把 proposed ADR 置为 accepted（by 必须是人工姓名，不得是 Agent 名）。 */
+export async function acceptAdr(root, id, { by, agentNames = [], adrDir = ADR_DIR } = {}) {
+  const adrId = String(id ?? "").trim().toLowerCase();
+  if (!ADR_ID_RE.test(adrId)) throw new AdrActionError("INVALID_ADR_ID", `ADR 编号必须是 <feature>-<NNNN>（如 gate-0001 / orders-0001），实际「${adrId}」`);
+  const name = String(by ?? "").trim();
+  if (name.length < 2) throw new AdrActionError("HUMAN_NAME_MISSING", "缺少 --by <人工姓名>");
+  const lower = name.toLowerCase();
+  if (agentNames.some((n) => lower === n || lower.includes(`${n}-`) || lower.startsWith(`${n}_`) || lower.endsWith(`-${n}`))) {
+    throw new AdrActionError("AGENT_NAME_REJECTED", `"${name}" 命中 Agent 名称黑名单，禁止以 Agent 身份设置 Accepted（Accepted 必须由人工评审）`, 403);
+  }
+  const dir = path.join(root, adrDir);
+  const files = (await readdir(dir).catch(() => [])).filter((f) => ADR_FILE_RE.test(f) && f.startsWith(`${adrId}-`));
+  if (files.length === 0) throw new AdrActionError("ADR_NOT_FOUND", `找不到 ${adrDir}/${adrId}-<slug>.md`, 404);
+  const file = path.join(dir, files[0]);
+  const text = await readFile(file, "utf8");
+  const adr = parseAdr(text);
+  if (adr.status !== "proposed") throw new AdrActionError("ADR_NOT_PROPOSED", `只能把 proposed 的 ADR 置为 accepted（当前 ${adrId} 状态为 ${adr.status}）`);
+  let next = text
+    .replace(/^status:\s*.*$/m, "status: accepted")
+    .replace(/^date:\s*.*$/m, `date: ${today()}`)
+    .replace(/^deciders:\s*.*$/m, `deciders: [${name}]`);
+  await writeFile(file, next);
+  try {
+    await syncAdrIndex(root, { adrDir });
+  } catch {}
+  return { id: adrId, file: `${adrDir}/${files[0]}`, by: name };
 }
 
 export function isAdrDir(root) {

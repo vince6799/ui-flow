@@ -89,6 +89,12 @@ api/                        后端接口，受门禁保护
 
 任何未列出的 (状态, 事件) 组合都是非法跃迁，CLI 以非零退出码拒绝并打印原因。
 
+### 2.2.0 工作流 ADR（所有功能开发遵循 ADR）
+
+- 每个功能在 `docs/adr/<feature>-<NNNN>-<slug>.md` 记录架构/设计决策（编号前缀 = 具体 feature 名；feature 内序号从 0001 连续；格式见模板与 `specs/_templates/adr/`）。
+- `ready` 前置：至少 1 篇该 feature 的 ADR（`status: proposed` 即可）；`approve` 与 `integrate` 前置：该 feature 的所有 ADR 必须为 `accepted`（人工 `node scripts/check-adr.mjs --accept <id> --by <姓名>` 设置；非 TTY 需 `UI_FLOW_HUMAN_CONFIRM=yes`；Agent 名拒绝）。Agent 只能起草 `proposed`。
+- CI：`ui-flow-check` 的 `adr` 步骤按 `gate.state` 复查（ui_ready 需存在、ui_approved/api_integrated 需全部 accepted）。
+
 ### 2.2.1 v2.0 多平台字段与规则
 
 - `platforms[]`：`ready` 时从 `brief.md` frontmatter 同步并写入 `gate.json`；每个声明平台必须有 ≥1 个对应 `variant.platform` 的变体，否则 `PLATFORM_VARIANT_MISSING`；变体的 `platform` 不在声明集合内 → `VARIANT_PLATFORM_UNDECLARED`。

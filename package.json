@@ -18,7 +18,8 @@
     "sync:agents": "node scripts/sync-agents.mjs",
     "worktree": "bash scripts/worktree.sh",
     "init": "node scripts/init.mjs",
-    "init:status": "node scripts/init.mjs --status"
+    "init:status": "node scripts/init.mjs --status",
+    "check:scope": "node scripts/check-scope.mjs"
   },
   "bin": {
     "ui-flow": "./scripts/init.mjs",

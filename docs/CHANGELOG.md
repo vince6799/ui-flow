@@ -19,6 +19,7 @@
 - Skills：`design-director`（定调子，反 AI 模板腔）、`ui-audit-guidelines`（门禁前审计，只出报告不改 DOM），含 `references/`。
 - `scripts/lib/agents.mjs`：入口生成/校验重构为模块；新增分叉检测（`skills/` 之外的 `SKILL.md`、陈旧入口）；软链接校验改为真正比对 `readlink` 目标（旧版因 EISDIR 从未实际比对）；`--copy` 改为整目录副本以保留 `references/`。
 - `docs/PLAN.md`：v1.1 增量计划与进度清单。
+- 工具包仓库边界：`.uiflow-toolkit` 标记 + `scripts/check-scope.mjs`（`ui-flow-check` 的 `scope` 步骤，CI 强制）——本仓库只允许工作流相关内容，拦截 `features/` `api/` 业务 `specs/<feature>/`；`init` 不复制该标记。
 
 ### 待完成（见 docs/PLAN.md §5）
 - design-direction / audit-report 输出契约校验器与门禁接线；跨 Agent 一致性测试。

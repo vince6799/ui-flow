@@ -5,6 +5,7 @@
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { checkBoundaries, gitChangedFiles } from "./check-boundaries.mjs";
+import { checkToolkitScope } from "./check-scope.mjs";
 import { checkTiers } from "./check-tiers.mjs";
 import { scanImports } from "./scan-imports.mjs";
 import { lintBrief } from "./lib/brief.mjs";
@@ -73,6 +74,8 @@ await step("tiers", async () => {
   const r = await checkTiers(root, cfg);
   return { ...r, summary: `Tier1=${r.tiers[1]} Tier2=${r.tiers[2]} Tier3=${r.tiers[3]}` };
 });
+
+await step("scope", async () => checkToolkitScope(root));
 
 await step("boundaries", async () => {
   let files = null;

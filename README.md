@@ -18,13 +18,15 @@ cd /path/to/your-app
 npx github:vince6799/ui-flow init                 # 或本地克隆后：node /path/to/ui-flow/scripts/init.mjs --target .
 npx github:vince6799/ui-flow init --status        # 查看安装与入口状态
 
-# 方式 B：在本工具包仓库内开发
+# 方式 B：在本工具包仓库内开发（只允许开发工作流本身，见下）
 npm test                                   # 32 个用例：状态机 · lint · 扫描器 · CLI · init · 3 worktree 并发 · 跨 Agent 一致性
-npm run check                              # brief · gate · 裸导入 · 降级登记
+npm run check                              # brief · gate · 裸导入 · 降级登记 · 仓库范围
 bash scripts/worktree.sh my-feature        # 为功能开独立 worktree（多 Agent 并行）
 node scripts/gate.mjs init --feature my-feature
 # → 让 Agent 运行 brief-griller → design-director → brief-to-variants → ui-audit-guidelines → ui-gatekeeper（人工审批）→ api-integrator
 ```
+
+**方式 B 的仓库边界**：本仓库带 `.uiflow-toolkit` 标记，只允许放工作流相关内容（`skills/` `scripts/` `specs/_schemas` `specs/_templates` `packages/ui/` `design/` `docs/` `tests/`）。禁止提交业务 `features/`、`api/`、`specs/<feature>/`（brief / gate.json / previews）——由 `scripts/check-scope.mjs`（`ui-flow-check` 的 `scope` 步骤）与 CI 强制拦截；业务功能请用方式 A 在业务仓库中开发。
 
 `init` 做的事：复制工具包文件（`scripts/` `skills/` `specs/_schemas` `specs/_templates` `tests/` `docs/ui-flow/` CI 工作流为**托管文件**，始终更新；`ui-flow.config.json` `design/tokens.css` `CODEOWNERS` `plugin.json` `packages/ui` `CLAUDE.md` 为**目标仓库拥有**，只在缺失时创建，`--force` 才覆盖）→ 生成入口 → 校验入口与源一致且无分叉副本。
 
@@ -78,6 +80,7 @@ node scripts/brief-lint.mjs specs/<f>/brief.md [--all]
 node scripts/scan-imports.mjs
 node scripts/check-tiers.mjs
 node scripts/check-boundaries.mjs --base main [--label design-tokens]
+node scripts/check-scope.mjs                     # 工具包仓库范围检查（业务仓库自动跳过）
 node scripts/ui-flow-check.mjs [--base main] [--skip gate,...]
 node scripts/sync-agents.mjs [--check|--copy]
 npm test

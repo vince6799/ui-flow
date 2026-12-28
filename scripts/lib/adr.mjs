@@ -19,7 +19,8 @@ export const ADR_REQUIRED_SECTIONS = Object.freeze([
   "## 回滚",
 ]);
 export const ADR_STATUSES = Object.freeze(["proposed", "accepted", "rejected", "superseded", "deprecated"]);
-export const ADR_FILE_RE = /^(\d{4})-[a-z0-9][a-z0-9-]*\.md$/;
+export const ADR_FILE_RE = /^([a-z0-9][a-z0-9-]*)-(\d{4})-[a-z0-9][a-z0-9-]*\.md$/;
+export const ADR_ID_RE = /^([a-z0-9][a-z0-9-]*)-(\d{4})$/;
 export const ADR_INDEX_START = "<!-- adr-index:start -->";
 export const ADR_INDEX_END = "<!-- adr-index:end -->";
 
@@ -53,9 +54,8 @@ function asArray(v) {
   if (Array.isArray(v)) return v.map((x) => String(x).trim()).filter(Boolean);
   return String(v).split(",").map((s) => s.trim()).filter(Boolean);
 }
-function pad4(v) {
-  const s = String(v ?? "").trim();
-  return /^\d{1,4}$/.test(s) ? s.padStart(4, "0") : s;
+function normId(v) {
+  return String(v ?? "").trim().toLowerCase();
 }
 
 export function parseAdr(text) {
@@ -66,13 +66,13 @@ export function parseAdr(text) {
     fm,
     body,
     sections,
-    adr: pad4(fm.adr),
+    adr: normId(fm.adr),
     title: String(fm.title ?? "").trim(),
     status: String(fm.status ?? "").trim(),
     date: String(fm.date ?? "").trim(),
     deciders: asArray(fm.deciders),
-    supersedes: asArray(fm.supersedes).map(pad4),
-    supersededBy: asArray(fm.superseded_by).map(pad4),
+    supersedes: asArray(fm.supersedes).map(normId),
+    supersededBy: asArray(fm.superseded_by).map(normId),
     related: asArray(fm.related),
     retrospective: String(fm.retrospective ?? "").toLowerCase() === "true",
   };
@@ -82,7 +82,7 @@ export function parseAdr(text) {
 export function validateAdr(text, { file, agentNames = [] } = {}) {
   const errors = [];
   const a = parseAdr(text);
-  if (!file && !/^\d{4}$/.test(a.adr)) errors.push(`frontmatter.adr 必须为 4 位编号（如 "0001"），实际「${a.fm.adr ?? "缺失"}」`);
+  if (!ADR_ID_RE.test(a.adr)) errors.push(`frontmatter.adr 必须是 <feature>-<NNNN>（如 "gate-0001"），实际「${a.fm.adr ?? "缺失"}」`);
 
   if (!a.title) errors.push("frontmatter.title 必填");
   if (!ADR_STATUSES.includes(a.status)) errors.push(`frontmatter.status 必须是 ${ADR_STATUSES.join("|")}，实际「${a.status}」`);
@@ -156,24 +156,33 @@ export async function validateAdrDir(root, { adrDir = ADR_DIR, cfg = {} } = {}) 
   const adrs = await loadAdrs(dir);
   if (!adrs.length) return { ok: true, errors, adrs };
 
-  // 命名与编号连续
+  // 命名与编号：<feature>-<NNNN>-<slug>.md；按 feature 各自从 0001 连续递增（防不同 feature 冲突）
   const seen = new Set();
+  const byFeature = new Map();
   for (const a of adrs) {
     const m = ADR_FILE_RE.exec(a.file);
-    const num = m[1];
-    if (seen.has(num)) errors.push(`ADR 编号重复：${num}`);
-    seen.add(num);
+    const feature = m ? m[1] : null;
+    const num = m ? m[2] : null;
+    const fileId = feature ? `${feature}-${num}` : null;
+    if (seen.has(fileId)) errors.push(`ADR 编号重复：${fileId}（同一 feature 下序号不可重复）`);
+    if (fileId) seen.add(fileId);
     if (a.fm.adr === undefined) errors.push(`${a.file}: 缺少 frontmatter.adr`);
-    else if (a.adr !== num) errors.push(`${a.file}: frontmatter.adr=${a.fm.adr} 与文件名编号 ${num} 不一致`);
+    else if (fileId && a.adr !== fileId) errors.push(`${a.file}: frontmatter.adr=${a.fm.adr} 与文件名编号 ${fileId} 不一致`);
+    if (feature) {
+      if (!byFeature.has(feature)) byFeature.set(feature, []);
+      byFeature.get(feature).push(num);
+    }
     const v = validateAdr(a.text, { file: a.file, agentNames });
     errors.push(...v.errors.map((e) => `${a.file}: ${e}`));
   }
-  const nums = [...seen].sort();
-  for (let i = 0; i < nums.length; i++) {
-    const want = String(i + 1).padStart(4, "0");
-    if (nums[i] !== want) {
-      errors.push(`ADR 编号不连续：期望 ${want}，实际 ${nums[i]}（从 0001 起连续递增）`);
-      break;
+  for (const [feature, nums] of [...byFeature.entries()].sort()) {
+    const sorted = [...nums].sort();
+    for (let i = 0; i < sorted.length; i++) {
+      const want = String(i + 1).padStart(4, "0");
+      if (sorted[i] !== want) {
+        errors.push(`ADR 编号不连续（feature=${feature}）：期望 ${feature}-${want}，实际 ${feature}-${sorted[i]}（每个 feature 从 0001 连续递增）`);
+        break;
+      }
     }
   }
 
@@ -243,7 +252,7 @@ export function checkAdrCoverage(changedFiles, { labels = [], adrDir = ADR_DIR }
   const protectedHits = files.filter((f) => matchAny(f, ADR_REQUIRED_GLOBS));
   if (!protectedHits.length) return { ok: true, protectedHits: [], violations: [] };
   if (labels.includes("adr-not-needed")) return { ok: true, protectedHits, waived: true, violations: [] };
-  const adrChanged = files.filter((f) => new RegExp(`^${adrDir}/\\d{4}-[a-z0-9][a-z0-9-]*\\.md$`).test(f));
+  const adrChanged = files.filter((f) => new RegExp(`^${adrDir}/[a-z0-9][a-z0-9-]*-\\d{4}-[a-z0-9][a-z0-9-]*\\.md$`).test(f));
   if (adrChanged.length) return { ok: true, protectedHits, adrChanged, violations: [] };
   return {
     ok: false,

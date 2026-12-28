@@ -1,5 +1,5 @@
 ---
-adr: "0008"
+adr: "toolkit-0001"
 title: "工具包仓库边界（方式 B）与 ADR 制度"
 status: accepted
 date: 2025-01-03

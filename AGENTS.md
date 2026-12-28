@@ -24,7 +24,7 @@
 5. 每个 Skill 的 `SKILL.md` 末尾都有 `<STOP>` 块，读到即停止，等待人工输入。
 6. 平台以 `ui-flow.config.json#enabledPlatforms` 为准；`platformTasks` 中 `pending` 的待办平台只能由**用户确认**后执行 `ui-flow platforms start <p>` 开始，Agent 不得自行 `start`/启用平台。
 7. 不得读取/复用 `ui-flow serve` 的会话 token，不得直接调用审批 API；Web 审批只能由人在页面确认（勾选“我已人工审阅”）后提交。
-8. 架构性变更（协议/Schema、状态机、门禁与边界规则、Tier 规则、平台栈、令牌、Skill 契约、CI 架构、门户安全模型）**必须先写 ADR**（`docs/adr/NNNN-*.md`，Proposed → 人工评审 Accepted → 实现）；Agent 只能起草 Proposed，不得自评/自行设置 Accepted（deciders 不得为 Agent 名）；详见 `docs/adr/README.md`。
+8. 架构性变更（协议/Schema、状态机、门禁与边界规则、Tier 规则、平台栈、令牌、Skill 契约、CI 架构、门户安全模型）**必须先写 ADR**（`docs/adr/<feature>-NNNN-*.md`，编号带 feature 前缀，Proposed → 人工评审 Accepted → 实现）；Agent 只能起草 Proposed，不得自评/自行设置 Accepted（deciders 不得为 Agent 名）；详见 `docs/adr/README.md`。
 
 ## 本地校验
 

@@ -1,5 +1,5 @@
 ---
-adr: "0004"
+adr: "platform-0001"
 title: "协议 v2.0 多平台与 D1–D4 决策（Tauri / React Native / 拆 feature）"
 status: accepted
 date: 2025-01-03

@@ -26,7 +26,7 @@
 - 【v2.0】**平台隔离底座**：每个技术栈一个包（web `packages/ui` 不变；新增 `packages/ui-desktop` / `packages/ui-mobile` 或按原生平台拆包），各自遵循 Tier 1（设计系统原生实现）/ Tier 2（第三方库经适配器隔离）/ Tier 3（Tonic 风格自建）；`tiers.json` 与导入扫描按平台配置。
 - 【v2.0】**平台中立令牌**：`design/tokens.css` 升级为 `design/tokens.json` 单一来源，生成 CSS / SwiftUI Asset Catalog / Compose Theme / WinUI Resource 等产物，CI 校验生成物与源一致。
 - 【v2.0】**平台工具链**：`scripts/capture-previews.mjs`（按平台采集四态截图）、`view-lock.<platform>.json`（替代 web 专属的 `dom-lock.json`）、按平台的审计参考与度量方法。
-- 【v2.2】**ADR（Architecture Decision Record）**：仓库 `docs/adr/`（编号 `NNNN-<slug>.md` + `_template.md` + `README.md` 索引）；记录全部架构性决策（协议/Schema、状态机、门禁与边界规则、Tier 规则、平台栈、令牌机制、Skill 契约、CI 架构、门户安全模型等）；**整个开发过程遵循 ADR**：变更涉及上述领域时必须先提交 ADR（Proposed）→ 评审 → 合入时 Accepted → 再实现；被替代的 ADR 标记 `superseded` 并交叉引用；`scripts/check-adr.mjs`（CI `adr` 步骤）校验格式/编号/索引/替代链，以及对受保护路径的变更是否同时带 ADR。
+- 【v2.2】**ADR（Architecture Decision Record）**：仓库 `docs/adr/`（编号 **`<feature>-<NNNN>-<slug>.md`**——带 feature 前缀防并行编号冲突 + `_template.md` + `README.md` 索引）；记录全部架构性决策（协议/Schema、状态机、门禁与边界规则、Tier 规则、平台栈、令牌机制、Skill 契约、CI 架构、门户安全模型等）；**整个开发过程遵循 ADR**：变更涉及上述领域时必须先提交 ADR（Proposed）→ 评审 → 合入时 Accepted → 再实现；被替代的 ADR 标记 `superseded` 并交叉引用；`scripts/check-adr.mjs`（CI `adr` 步骤）校验格式/编号/索引/替代链，以及对受保护路径的变更是否同时带 ADR。
 - 【v2.1】**Server Web 页面（review UI + approve）**：`scripts/server.mjs`（零依赖 Node HTTP，`ui-flow serve`）+ 单页前端（`web/` 目录）；浏览 feature/brief/design-direction/变体四态截图/audit-report/checklist，并在页面上完成 **人工 review → approve / reject**；写入复用 `scripts/lib/state-machine.mjs`（与 CLI 同一状态机、同一记录格式）；审批必须由人本机交互确认，Agent 不得自助审批。
 
 ---

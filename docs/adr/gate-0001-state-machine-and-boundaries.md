@@ -1,5 +1,5 @@
 ---
-adr: "0001"
+adr: "gate-0001"
 title: "门禁状态机与目录边界规则"
 status: accepted
 date: 2025-01-03

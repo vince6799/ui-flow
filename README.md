@@ -109,7 +109,7 @@ npm test
 
 ## ADR（整个开发过程遵循)
 
-架构性变更（协议/Schema、状态机、门禁与边界规则、Tier 规则、平台栈、令牌、Skill 契约、CI 架构、门户安全模型）**必须先写 ADR**：`docs/adr/NNNN-<slug>.md`（模板 `_template.md`，索引 `README.md`），状态 `Proposed → 人工评审 Accepted → 实现`；被替代的 ADR 用 `supersedes`/`superseded_by` 双向引用；Agent 只能起草 Proposed，不得自评 Accepted。
+架构性变更（协议/Schema、状态机、门禁与边界规则、Tier 规则、平台栈、令牌、Skill 契约、CI 架构、门户安全模型）**必须先写 ADR**：`docs/adr/<feature>-<NNNN>-<slug>.md`（**编号带 feature 前缀防冲突**，如 `gate-0001`；模板 `_template.md`，索引 `README.md`），状态 `Proposed → 人工评审 Accepted → 实现`；被替代的 ADR 用 `supersedes`/`superseded_by` 双向引用；Agent 只能起草 Proposed，不得自评 Accepted。
 
 ```bash
 node scripts/check-adr.mjs                    # 校验全部 ADR、索引与替代链
@@ -117,7 +117,7 @@ node scripts/check-adr.mjs --sync-index       # 同步 docs/adr/README.md 索引
 node scripts/check-adr.mjs --changed <file> [--label adr-not-needed]   # 受保护路径变更需附 ADR 或 adr-not-needed 标签
 ```
 
-详见 `docs/adr/README.md`（SOP、何时必须写 ADR 速查表、状态流转图）。历史决策回填 ADR `0001`–`0008`。
+详见 `docs/adr/README.md`（SOP、何时必须写 ADR 速查表、状态流转图）。历史决策回填：`gate-0001`、`tier-0001`、`init-0001`、`platform-0001`、`tokens-0001`、`contracts-0001`、`portal-0001`、`toolkit-0001`；`adr-0001` 记录编号前缀规范。
 
 ## 文档
 

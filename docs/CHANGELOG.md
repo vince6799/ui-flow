@@ -12,6 +12,13 @@
 
 ---
 
+## 2.3.1 — 2025-01（ADR 编号加 feature 前缀防冲突）
+
+- **ADR 编号规则改为 `<feature>-<NNNN>`**（如 `gate-0001`、`adr-0001`）：文件名 `<feature>-<NNNN>-<slug>.md`，frontmatter `adr` 与文件名完整编号一致；**同一 feature 内序号从 0001 连续递增，不同 feature 允许相同序号**（并行分支/不同主题不再争抢全局号码，见 ADR `adr-0001`）。
+- `scripts/lib/adr.mjs`：`ADR_FILE_RE` / `ADR_ID_RE` 更新；`validateAdrDir` 按 feature 分组检查编号连续与重复；`supersedes`/`superseded_by` 使用完整编号；`--changed` 覆盖正则支持前缀文件名。
+- 迁移 8 篇回填 ADR：`gate-0001`、`tier-0001`、`init-0001`、`platform-0001`、`tokens-0001`、`contracts-0001`、`portal-0001`、`toolkit-0001`；新增 `adr-0001-feature-prefixed-adr-ids.md` 记录本决策；索引重新生成。
+- 文档/模板/PR 模板/AGENTS 硬规则第 8 条、troubleshooting §12、PLAN M11 与 README 同步新编号格式；`tests/adr.test.mjs` 更新并新增「同一序号跨 feature 允许、同 feature 内跳号/重复被拦」用例。
+
 ## 2.3.0 — 2025-01（M11：ADR 决策记录体系 —— 全程遵循 ADR）
 
 ### 新增

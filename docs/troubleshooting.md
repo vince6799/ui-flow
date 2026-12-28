@@ -243,14 +243,15 @@ CI 的 `Agent shims in sync` 步骤即 `node scripts/sync-agents.mjs --check`，
 
 | 现象 | 原因 | 处理 |
 |------|------|------|
-| `编号不连续` / `编号重复` | 新增 ADR 跳号或复用了编号 | 从 `0001` 起连续编号；删除/合并空号 |
-| `frontmatter.adr=... 与文件名编号不一致` | 文件名与 frontmatter `adr` 不匹配 | 二者改为同一 4 位编号（如 `"0009"`） |
+| `编号不连续（feature=x）` / `编号重复` | 同一 feature 内序号跳号或重复 | 每个 feature 从 `0001` 连续编号（`x-0001`、`x-0002`…）；不同 feature 允许相同序号 |
+| `frontmatter.adr=... 与文件名编号 x-0001 不一致` | 文件名与 frontmatter `adr` 不匹配 | 文件名 `<feature>-<NNNN>-<slug>.md` 与 `adr: "<feature>-<NNNN>"` 保持同一完整编号（如 `gate-0002`） |
+| `frontmatter.adr 必须是 <feature>-<NNNN>` | 编号未带 feature 前缀或格式不对 | 改为 `<feature>-<NNNN>`（如 `portal-0002`）并重命名文件为 `<feature>-<NNNN>-<slug>.md` |
 | `缺少章节「## 候选方案」` / `候选方案至少 2 个` | 没按 `_template.md` 写 | 按模板补全 7 个章节；候选方案 ≥2 个 `### 方案 ...` |
 | `被拒方案「...」必须写明原因` | 标了「（被拒）」但缺 `被拒原因：...` | 补一行 `- 被拒原因：...`（非空） |
 | `accepted ADR 的 deciders 不得是 Agent` | Agent 自评 Accepted | 由人工评审并把 `deciders` 改为真实姓名（Agent 只能保留 `proposed`） |
 | `status=superseded 必须填写 superseded_by` / `未回引 supersedes` | 替代链单向或断链 | 旧 ADR：`status: superseded` + `superseded_by: ["新编号"]`；新 ADR：`supersedes: ["旧编号"]`（双向） |
 | `索引与 ADR 文件不一致` | 增/改 ADR 后未更新索引 | `node scripts/check-adr.mjs --sync-index` 后提交 |
-| `architectural 变更缺少 ADR`（`[ADR] 架构性变更缺少 ADR`） | 改了 `scripts/lib/**`、`specs/_schemas/**`、`skills/**` 等受保护路径但同批无 `docs/adr/NNNN-*.md` | 写 ADR（Proposed）并随 PR 提交；或 PR 加 `adr-not-needed` 标签并在 PR 描述说明理由 |
+| `[ADR] 架构性变更缺少 ADR` | 改了 `scripts/lib/**`、`specs/_schemas/**`、`skills/**` 等受保护路径但同批无 `docs/adr/<feature>-NNNN-*.md` | 写 ADR（Proposed）并随 PR 提交；或 PR 加 `adr-not-needed` 标签并在 PR 描述说明理由 |
 | 业务仓库运行 `check` 没有 `adr` 步骤 | 未启用 `docs/adr`（`init` 把 ADR 参考放在 `docs/ui-flow/adr/`） | 需要 ADR 制度时在业务仓库建 `docs/adr/`（复制 `docs/ui-flow/adr/` 的模板与索引）；否则自动跳过 |
 | `check-adr --changed` 没触发覆盖检查 | 没有传 `--changed` / `--base` | 本地用 `--changed <list-file>`，CI 在 PR 步骤用 `--base origin/<base>` |
 

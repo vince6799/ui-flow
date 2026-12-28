@@ -1,5 +1,5 @@
 ---
-adr: "0007"
+adr: "portal-0001"
 title: "Server Web 门户与防 Agent 自助审批"
 status: accepted
 date: 2025-01-03

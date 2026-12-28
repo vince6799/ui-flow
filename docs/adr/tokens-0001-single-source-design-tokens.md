@@ -1,5 +1,5 @@
 ---
-adr: "0005"
+adr: "tokens-0001"
 title: "设计令牌单一来源与跨平台生成器"
 status: accepted
 date: 2025-01-03

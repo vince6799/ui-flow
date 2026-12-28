@@ -1,5 +1,5 @@
 ---
-adr: "0006"
+adr: "contracts-0001"
 title: "输出契约（design-direction / audit-report）与 waiver"
 status: accepted
 date: 2025-01-03

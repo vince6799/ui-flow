@@ -36,9 +36,9 @@ grep -q '^\.wt/$' "$exclude" 2>/dev/null || printf '.wt/\n*.log\n.DS_Store\n' >>
 mkdir -p "$wt/specs/$feature" "$wt/features/$feature"
 cat <<EOF
 worktree 就绪
-  路径   : $wt
-  分支   : $branch（基于 $base）
-  可写入 : specs/$feature/** · features/$feature/**
+  路径   : ${wt}
+  分支   : ${branch}（基于 ${base}）
+  可写入 : specs/${feature}/** · features/${feature}/**
   禁止   : packages/ui/** · design/tokens.css · api/**（审批前）
-下一步   : cd "$wt" && node scripts/gate.mjs init --feature $feature
+下一步   : cd "${wt}" && node scripts/gate.mjs init --feature ${feature}
 EOF

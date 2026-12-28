@@ -3,7 +3,11 @@
 
 # ---------- 基础设施：任何变更需 UI 基础设施负责人审批 ----------
 /packages/ui/                  @your-org/ui-infra
+/packages/ui-desktop/          @your-org/ui-infra
+/packages/ui-mobile/           @your-org/ui-infra
 /design/tokens.css             @your-org/ui-infra
+/design/tokens.json            @your-org/ui-infra
+/design/generated/             @your-org/ui-infra
 /packages/ui/tiers.json        @your-org/ui-infra
 
 # ---------- 门禁与协议：变更即破坏性，需负责人 + 人工审批者复核 ----------

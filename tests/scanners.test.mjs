@@ -45,7 +45,7 @@ import { helper } from "../../packages/ui/src/custom/empty-state/EmptyState";
 test("降级登记：合法登记通过；未登记组件、陈旧记录、Agent 批准、缺前缀 均被拦截", async () => {
   let r = await checkTiers(root, cfg);
   assert.equal(r.ok, true, r.violations.join("\n"));
-  assert.deepEqual(r.tiers, { 1: 1, 2: 2, 3: 1 });
+  assert.deepEqual(r.tiers, { 1: 5, 2: 3, 3: 1 });
 
   // 未登记的 Tier 3 组件
   await write(path.join(root, "packages/ui/src/custom/badge/Badge.tsx"), "export const Badge = () => null;\n");
@@ -54,6 +54,28 @@ test("降级登记：合法登记通过；未登记组件、陈旧记录、Agent
 
   // _template 与 index 被跳过
   assert.ok(!r.violations.some((v) => v.includes("_template")));
+
+  // 多平台：mobile 适配器（Tier 2）未登记也被拦截
+  await write(path.join(root, "packages/ui-mobile/src/adapters/bottom-sheet/BottomSheet.tsx"), "export const BottomSheet = () => null;\n");
+  r = await checkTiers(root, cfg);
+  assert.ok(r.violations.some((v) => v.includes("未登记的 Tier 2 组件") && v.includes("packages/ui-mobile/src/adapters/bottom-sheet/BottomSheet.tsx")), r.violations.join("\n"));
+  await (await import("node:fs/promises")).rm(path.join(root, "packages/ui-mobile/src/adapters/bottom-sheet"), { recursive: true });
+
+  // platform 与包路径不一致（platform=web 但路径在 ui-mobile）
+  const tiersRaw = JSON.parse(await (await import("node:fs/promises")).readFile(path.join(root, "packages/ui/tiers.json"), "utf8"));
+  tiersRaw.components.push({ id: "wrong-pkg", name: "WrongPkg", platform: "web", tier: 2, path: "packages/ui-mobile/src/adapters/index.ts", reason: "故意写错包路径用于测试", tonic_version_checked: "3.0.0", approved_by: "human:vince_ding", approved_at: "2025-01-01" });
+  await write(path.join(root, "packages/ui/tiers.json"), JSON.stringify(tiersRaw));
+  r = await checkTiers(root, cfg);
+  assert.ok(r.violations.some((v) => v.includes("platform=web 与包路径不一致")), r.violations.join("\n"));
+  // tier 与目录不一致
+  tiersRaw.components.at(-1).platform = "android";
+  tiersRaw.components.at(-1).path = "packages/ui-mobile/src/tonic/primitives.tsx";
+  await write(path.join(root, "packages/ui/tiers.json"), JSON.stringify(tiersRaw));
+  r = await checkTiers(root, cfg);
+  assert.ok(r.violations.some((v) => v.includes("tier=2 但路径目录是 tonic/")), r.violations.join("\n"));
+  // 撤销
+  tiersRaw.components.pop();
+  await write(path.join(root, "packages/ui/tiers.json"), JSON.stringify(tiersRaw));
 
   // 陈旧记录
   const tiers = JSON.parse(await (await import("node:fs/promises")).readFile(path.join(root, "packages/ui/tiers.json"), "utf8"));

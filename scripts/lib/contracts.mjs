@@ -17,6 +17,20 @@ export const DESIGN_DIRECTION_SECTIONS = Object.freeze([
 export const AUDIT_CATEGORIES = Object.freeze([
   "alignment", "numbers", "states", "copy", "contrast", "a11y", "motion", "density",
 ]);
+// v2.0 平台专属审计分类（按 brief/gate 的 variant.platform 启停）
+export const PLATFORM_AUDIT_CATEGORIES = Object.freeze({
+  web: [],
+  macos: ["dpi-scaling", "screen-reader", "keyboard-shortcuts", "window-states"],
+  windows: ["dpi-scaling", "screen-reader", "keyboard-shortcuts", "window-states"],
+  linux: ["dpi-scaling", "screen-reader", "keyboard-shortcuts", "window-states"],
+  android: ["touch-target", "dynamic-type", "safe-area", "screen-reader"],
+  ios: ["touch-target", "dynamic-type", "safe-area", "screen-reader"],
+});
+export const ALL_PLATFORM_AUDIT_CATEGORIES = Object.freeze([...new Set(Object.values(PLATFORM_AUDIT_CATEGORIES).flat())]);
+export const ALL_AUDIT_CATEGORIES = Object.freeze([...AUDIT_CATEGORIES, ...ALL_PLATFORM_AUDIT_CATEGORIES]);
+export function requiredAuditCategories(platform = "web") {
+  return [...AUDIT_CATEGORIES, ...(PLATFORM_AUDIT_CATEGORIES[platform] ?? [])];
+}
 export const AUDIT_SEVERITIES = Object.freeze(["blocker", "major", "minor"]);
 export const AUDIT_FORBIDDEN_FIELDS = Object.freeze(["patch", "diff", "changes", "fix", "dom", "css"]);
 
@@ -148,10 +162,11 @@ function walkKeys(obj, cb, trail = "$") {
 
 /**
  * @param {object} report 已解析的 audit-report.json
- * @param {{feature?:string|null, forbiddenCount?:number, designErrors?:string[]}} opts
+ * @param {{feature?:string|null, forbiddenCount?:number, designErrors?:string[], platform?:string|null}} opts
+ *   platform：variant.platform（由 gate 推导）；缺省取 report.platform 或 "web"
  * @returns {Promise<{ok:boolean, errors:string[], stats:object}>}
  */
-export async function validateAuditReport(report, { feature = null, forbiddenCount = null, designErrors = null } = {}) {
+export async function validateAuditReport(report, { feature = null, forbiddenCount = null, designErrors = null, platform = null } = {}) {
   const errors = [];
   if (report === null || typeof report !== "object" || Array.isArray(report)) {
     return { ok: false, errors: ["audit-report.json 必须是 JSON 对象"], stats: {} };
@@ -163,6 +178,17 @@ export async function validateAuditReport(report, { feature = null, forbiddenCou
   if (!/^\d{4}-\d{2}-\d{2}T/.test(String(report.audited_at ?? ""))) errors.push("audited_at 必须是 ISO 时间");
   if (!/design-direction\.md$/.test(String(report.baseline ?? ""))) errors.push("baseline 必须指向 design-direction.md");
   if (designErrors && designErrors.length) errors.push(`基线 design-direction.md 未通过契约：${designErrors[0]}`);
+  // 平台维度（v2.0）：report.platform 可选；若给出必须合法并与推导平台一致
+  if (report.platform !== undefined && !Object.prototype.hasOwnProperty.call(PLATFORM_AUDIT_CATEGORIES, report.platform)) {
+    errors.push(`platform 非法：${report.platform}`);
+  }
+  const effectivePlatform = platform ?? report.platform ?? "web";
+  if (platform && report.platform !== undefined && report.platform !== platform) {
+    errors.push(`report.platform=${report.platform} 与 variant.platform=${platform} 不一致`);
+  }
+  if (effectivePlatform && platform && !PLATFORM_AUDIT_CATEGORIES[effectivePlatform]) {
+    errors.push(`platform 非法：${effectivePlatform}`);
+  }
 
   // 越界字段：禁止任何可直接应用的修改内容
   walkKeys(report, (k, p) => {
@@ -183,8 +209,8 @@ export async function validateAuditReport(report, { feature = null, forbiddenCou
   const byRule = new Map();
   for (const c of checks) if (c?.rule) byRule.set(c.rule, c);
 
-  // 八个固定分类必须各有一条
-  for (const cat of AUDIT_CATEGORIES) if (!byRule.has(cat)) errors.push(`checks[] 缺少分类「${cat}」`);
+  // 固定分类 + 该平台的专属分类必须各有一条（平台专属分类按平台启停）
+  for (const cat of requiredAuditCategories(effectivePlatform)) if (!byRule.has(cat)) errors.push(`checks[] 缺少分类「${cat}」`);
 
   // forbidden:n 覆盖（与 design-direction §2 条数对齐）
   if (forbiddenCount !== null) {
@@ -197,7 +223,7 @@ export async function validateAuditReport(report, { feature = null, forbiddenCou
   const seenIds = new Set();
   for (const [i, it] of items.entries()) {
     if (!it || typeof it !== "object") { errors.push(`items[${i}] 必须是对象`); continue; }
-    const allowed = [...AUDIT_CATEGORIES, "forbidden"];
+    const allowed = [...new Set([...AUDIT_CATEGORIES, ...(PLATFORM_AUDIT_CATEGORIES[effectivePlatform] ?? []), "forbidden"])];
     if (!allowed.includes(it.category)) errors.push(`items[${i}].category 非法：${it.category}（允许：${allowed.join("|")}）`);
     if (!AUDIT_SEVERITIES.includes(it.severity)) errors.push(`items[${i}].severity 必须是 blocker|major|minor`);
     for (const k of ["id", "testid", "evidence", "finding", "suggestion"]) {
@@ -223,7 +249,7 @@ export async function validateAuditReport(report, { feature = null, forbiddenCou
   return {
     ok: errors.length === 0,
     errors,
-    stats: { categories_covered: AUDIT_CATEGORIES.filter((c) => byRule.has(c)).length, forbidden_covered: [...byRule.keys()].filter((r) => r.startsWith("forbidden:")).length, items: items.length, blockers },
+    stats: { platform: effectivePlatform, categories_covered: requiredAuditCategories(effectivePlatform).filter((c) => byRule.has(c)).length, categories_required: requiredAuditCategories(effectivePlatform).length, forbidden_covered: [...byRule.keys()].filter((r) => r.startsWith("forbidden:")).length, items: items.length, blockers },
   };
 }
 
@@ -260,6 +286,13 @@ export async function checkAuditReportFile(root, feature, cfg) {
   } catch {
     designErrors = ["缺少 design-direction.md（审计基线）"];
   }
-  const res = await validateAuditReport(raw, { feature, forbiddenCount, designErrors });
+  // 从 gate.json 推导 variant.platform（平台专属审计分类按此启停）
+  let platform = null;
+  try {
+    const gate = JSON.parse(await readFile(path.join(root, "specs", feature, "gate.json"), "utf8"));
+    const v = (gate.variants ?? []).find((x) => x.id === raw?.variant);
+    if (v?.platform) platform = v.platform;
+  } catch {}
+  const res = await validateAuditReport(raw, { feature, forbiddenCount, designErrors, platform });
   return { ...res, report: raw };
 }

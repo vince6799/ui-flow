@@ -70,3 +70,20 @@ test("两个 Skill 本体声明「只报告/只定调」边界与调用关系", 
   assert.ok(gatekeeper.includes("ui-audit-guidelines") && gatekeeper.includes("audit-report"), "ui-gatekeeper 必须接入 ui-audit-guidelines");
   assert.ok(gatekeeper.includes("--waive-audit"), "ui-gatekeeper 应提示 --waive-audit");
 });
+
+test("跨 Agent 平台一致性：三 Agent 的 macos 调子与 macos/android 审计 3×3 交叉通过（含平台专属分类）", async () => {
+  const readPlatform = (agent, file) => readFileSync(path.join(REPO, "tests/fixtures/agents", agent, "platform", file), "utf8");
+  for (const dirAgent of AGENTS) {
+    const dd = await validateDesignDirection(readPlatform(dirAgent, "design-direction.macos.md"), { feature: "orders", root: REPO, cfg });
+    assert.equal(dd.ok, true, `${dirAgent} macos 调子: ${dd.errors.join("; ")}`);
+    assert.equal(dd.stats.tone_keywords, 6);
+    for (const auditAgent of AGENTS) {
+      for (const [plat, file] of [["macos", "audit-report.macos.json"], ["android", "audit-report.android.json"]]) {
+        const ar = await validateAuditReport(JSON.parse(readPlatform(auditAgent, file)), { feature: "orders", forbiddenCount: dd.stats.forbidden, platform: plat, designErrors: dd.errors });
+        assert.equal(ar.ok, true, `${dirAgent} 调子 × ${auditAgent} ${plat} 审计：${ar.errors.join("; ")}`);
+        assert.equal(ar.stats.categories_required, 12);
+        assert.equal(ar.stats.forbidden_covered, dd.stats.forbidden);
+      }
+    }
+  }
+});

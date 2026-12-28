@@ -15,7 +15,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   apiDirs: ["api", "features/*/api"],
   apiExempt: ["api/_*", "features/_*"],
   tokensFile: "design/tokens.css",
-  protectedPaths: ["packages/ui/**", "design/tokens.css"],
+  protectedPaths: ["packages/ui/**", "packages/ui-*/**", "design/tokens.css", "design/tokens.json", "design/generated/**"],
   bannedImports: ["antd", "@ant-design/*", "tonic-ui", "@tonic-ui/*", "@ant-design/cssinjs"],
   agentNames: ["agent", "assistant", "bot", "ai", "claude", "codex", "cursor", "copilot", "pi", "glm", "gpt", "llm"],
   labels: {

@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "skill": "ui-audit-guidelines",
+  "feature": "orders",
+  "variant": "V1",
+  "platform": "macos",
+  "audited_at": "2025-01-03T00:00:00Z",
+  "baseline": "specs/orders/design-direction.md",
+  "checks": [
+    {
+      "rule": "alignment",
+      "status": "pass",
+      "note": ""
+    },
+    {
+      "rule": "numbers",
+      "status": "pass",
+      "note": ""
+    },
+    {
+      "rule": "states",
+      "status": "pass",
+      "note": ""
+    },
+    {
+      "rule": "copy",
+      "status": "pass",
+      "note": ""
+    },
+    {
+      "rule": "contrast",
+      "status": "pass",
+      "note": ""
+    },
+    {
+      "rule": "a11y",
+      "status": "pass",
+      "note": ""
+    },
+    {
+      "rule": "motion",
+      "status": "na",
+      "note": "无过渡"
+    },
+    {
+      "rule": "density",
+      "status": "pass",
+      "note": ""
+    },
+    {
+      "rule": "dpi-scaling",
+      "status": "pass",
+      "note": ""
+    },
+    {
+      "rule": "screen-reader",
+      "status": "pass",
+      "note": ""
+    },
+    {
+      "rule": "keyboard-shortcuts",
+      "status": "pass",
+      "note": ""
+    },
+    {
+      "rule": "window-states",
+      "status": "pass",
+      "note": ""
+    },
+    {
+      "rule": "forbidden:1",
+      "status": "pass",
+      "note": ""
+    },
+    {
+      "rule": "forbidden:2",
+      "status": "pass",
+      "note": ""
+    },
+    {
+      "rule": "forbidden:3",
+      "status": "pass",
+      "note": ""
+    }
+  ],
+  "items": [],
+  "blocker_count": 0
+}

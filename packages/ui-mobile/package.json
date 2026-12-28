@@ -1,0 +1,17 @@
+{
+  "name": "@ui-flow/ui-mobile",
+  "version": "1.0.0",
+  "description": "ui-flow 移动端隔离底座（D2=A React Native）：Tonic 语义 → RN 主题/原语（Android / iOS）",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./package.json": "./package.json"
+  },
+  "peerDependencies": {
+    "react": ">=18",
+    "react-native": ">=0.74"
+  }
+}

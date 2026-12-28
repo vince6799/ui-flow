@@ -44,14 +44,16 @@ node scripts/skill-output-check.mjs audit-report --feature <feature>   # 审计�
 
 ### 3. 呈审（原样输出给用户）
 
+- 按平台分组呈现清单与截图；D3=B 拆 feature 时标明「已审批平台 / 待审批平台」（对照各 `specs/<feature>-<platform>/gate.json` 的 state）。
+
 ```
 请人工审阅变体（specs/<feature>/previews/）：
   V1  empty/loading/error/success
   V2  empty/loading/error/success
 验收清单：specs/<feature>/checklist.md
 
-通过 → 在终端执行（需 audit 0 blocker；若有 blocker 需人工加 --waive-audit "<原因≥8字>"）：
-  node scripts/gate.mjs approve --feature <feature> --by <你的姓名> --variant V2 --checklist specs/<feature>/checklist.md
+通过 → 在终端执行（需 audit 0 blocker；若有 blocker 需人工加 --waive-audit "<原因≥8字>"；`--platform` 必须与变体平台一致）：
+  node scripts/gate.mjs approve --feature <feature> --by <你的姓名> --variant V2 --platform <platform> --checklist specs/<feature>/checklist.md
 打回 → 在终端执行：
   node scripts/gate.mjs reject --feature <feature> --by <你的姓名> --reason "<原因，≥8 字>" --purge
 ```

@@ -52,7 +52,7 @@ node scripts/skill-output-check.mjs design-direction --feature <feature>   # 调
 1. 读 brief，列出 AC 与 Component Hints。
 2. 设计变体方案：每个变体一行「ID · 标题 · 一句话差异」。
 3. 逐个实现到 `features/<feature>/ui/V<n>/index.tsx`，附 `README.md`（如何预览、四态如何触发）。
-4. 用本地 Mock 驱动四态并截图到 `specs/<feature>/previews/`。
+4. 用本地 Mock 驱动四态并截图到 `specs/<feature>/previews/<platform>/`；截图计划与校验：`node scripts/capture-previews.mjs --feature <feature> --print` / `--check`（web=Playwright；桌面=tauri-driver；Android/iOS=Detox + adb/simctl；见 `docs/ui-flow/platforms/*.md`）。
 5. 生成 `variants.json`、`checklist.md`（AC 行先填好，PASS/FAIL 留空给人工）。
 6. `node scripts/scan-imports.mjs` 必须通过。
 7. `node scripts/gate.mjs ready --feature <feature> --variants specs/<feature>/variants.json` → `ui_ready`（会重新校验 brief 与 design-direction 契约，任一失败即拒绝）。

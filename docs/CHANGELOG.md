@@ -12,6 +12,29 @@
 
 ---
 
+## 2.2.0 — 2025-01（M7–M9：平台隔离底座 · Skill/CI 多平台化 · 并发一致性）
+
+### M7 平台隔离底座
+- 新增 `packages/ui-desktop`（D1=B Tauri，`@ui-flow/ui-desktop`）：Tier 1 `tonic/`（`TonicMountDesktop`、`WindowShell`、`AppMenu`、`TrayBadge`、`ShortcutHint`、`SystemDialog`、`windowModeFromEnv`）、Tier 2 `adapters/tauri-adapter/`（唯一允许 `@tauri-apps/api` 的目录）、Tier 3 `custom/_template/`；独立 `tiers.json`。
+- 新增 `packages/ui-mobile`（D2=A React Native，`@ui-flow/ui-mobile`）：Tier 1 `tonic/`（`TonicMountMobile`/`mobileTheme`、`NavTabs`、`NavStack`、`SafeArea`、`TouchButton`、`scaledFontSize`、`stateFromEnv`、`FOUR_STATES`）；Tier 2 `adapters/` 说明与 `custom/_template/`；独立 `tiers.json`。
+- `component-tier.schema.json`：新增必填 `platform`；路径放宽到 `packages/ui(-desktop|-mobile)/src/(tonic|antd|adapters|custom)/`；`packages/ui/tiers.json` 补 `platform: web`。
+- `check-tiers.mjs`：扫描全部 UI 包的 Tier 2/3 目录；校验 `platform`↔包路径、`tier`↔目录、`tierDir`（按 `ui-flow.config.json#platforms`）；保留 Agent 批准与 prefixCls 校验。
+- `scan-imports.mjs`：按平台与跨平台导入拦截（web/desktop/mobile/`_shared` 各自允许/禁止清单，Tauri API 仅适配器可用）、原生语言（`.swift/.kt/.java`）按 `bannedImports` 扫描、深度导入拦截扩展三个包。
+- `protectedPaths` 纳入 `packages/ui-*/**`、`design/tokens.json`、`design/generated/**`；`CODEOWNERS` 覆盖新包与令牌；`init` OWNED 增加两新包。
+
+### M8 Skill 与 CI 多平台化
+- `contracts.mjs`：平台专属审计分类（桌面 `dpi-scaling/screen-reader/keyboard-shortcuts/window-states`；移动 `touch-target/dynamic-type/safe-area/screen-reader`）按 `variant.platform` 启停；`checkAuditReportFile` 从 gate 推导平台；report `platform` 校验与不一致拦截；items category 按平台允许。
+- `gate.mjs approve --platform <p>`：必须与 `variant.platform` 一致（`PLATFORM_MISMATCH`）。
+- 新增 `scripts/capture-previews.mjs`（bin `ui-flow-capture`，npm run capture）：平台适配器（playwright / tauri-driver / detox/android / detox/ios）四态截图计划 `--print` 与产物校验 `--check`（缺失/空文件报错）。
+- Skill 平台化：`design-director` 按平台调子（`references/platforms/*.md`：web/macos/windows/linux/android/ios）；`ui-audit-guidelines` 平台分类与基线（`references/platforms/*.md`）；`brief-griller` 平台题库（`references/platforms/questions.md`）；`brief-to-variants` 截图计划；`ui-gatekeeper` `--platform` 与「已审批/待审批平台」分组呈现；`api-integrator` 视图锁键名取 `viewLockKey`。
+- CI `ui-gatekeeper.yml`：预览 artifact/评论按 `specs/<f>/previews/<platform>/` 分组；新增可选 `simulator-previews` job（`vars.UI_FLOW_SIMULATOR_PREVIEWS == 'true'`，workflow_dispatch）。
+
+### M9 并发、一致性与发布
+- `tests/platform-concurrency.test.mjs`：`orders-web` / `orders-macos` / `orders-android` 三 worktree 并行（D3=B 拆 feature）：web 审批后仅自身 api 放行；macos 未审批 api 阻断；android 打回仅自身回 draft 不串写；合并后主分支 `ui-flow-check` 通过（platforms 启用 web, macos, android）。
+- `tests/cross-agent.test.mjs` 增加平台一致性：三 Agent 的 macos 平台调子与 macos/android 审计 3×3 交叉通过（必需分类 12 项、forbidden:n 全覆盖）。
+- `tests/platforms-multi.test.mjs`（4 例）：多平台导入扫描、平台审计契约、capture-previews、approve `--platform`。总计 74 个用例通过。
+- 文档：`docs/platforms/tauri.md`、`docs/platforms/react-native.md`（环境/结构/截图/审计/签名）；troubleshooting §11 多平台排查。
+
 ## 2.1.0 — 2025-01（M10：Server Web 页面 —— review UI + approve/reject）
 
 ### 新增

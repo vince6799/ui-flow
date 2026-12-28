@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "components": [
+    {
+      "id": "mobile-tonic-provider",
+      "name": "TonicMountMobile",
+      "platform": "android",
+      "tier": 1,
+      "path": "packages/ui-mobile/src/tonic/provider.tsx",
+      "replacement_plan": "Tonic 语义 → RN 主题（Material 3 / iOS HIG 映射）；D2=A 决策共享 android/ios"
+    },
+    {
+      "id": "mobile-primitives",
+      "name": "MobilePrimitives",
+      "platform": "android",
+      "tier": 1,
+      "path": "packages/ui-mobile/src/tonic/primitives.tsx",
+      "replacement_plan": "导航（栈/Tab）、安全区、触控反馈、Dynamic Type、深色模式原语；Tonic UI native 提供后替换"
+    }
+  ]
+}

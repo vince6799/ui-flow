@@ -50,6 +50,7 @@ node scripts/gate.mjs init --feature my-feature
 | `skills/*/SKILL.md` | 四个 Skill 的**唯一真源** + `references/` 按需读取 | M2 |
 | `scripts/` | `init.mjs` 一键激活 · `gate.mjs` 状态机 CLI · `brief-lint.mjs` · `scan-imports.mjs` · `check-tiers.mjs` · `check-boundaries.mjs` · `ui-flow-check.mjs` · `worktree.sh` · `sync-agents.mjs` | M1–M4 |
 | `packages/ui/` | `@ui-flow/ui` 隔离底座：`tonic/`（Tier 1）· `antd/`（Tier 2 适配器）· `custom/`（Tier 3）· `tiers.json` 降级登记 | M3 |
+| `packages/ui-desktop/` · `packages/ui-mobile/` | 桌面（D1=B Tauri：`tonic/` 原语 · `adapters/tauri-adapter/`）与移动（D2=A RN：`tonic/` 原语）隔离底座（v2.0 M7） | M7 |
 | `design/tokens.json` | 设计令牌唯一来源；`tokens.css` 与 `design/generated/{swift,compose,winui,rn}` 为生成物（CI `tokens` 步骤校验） | M3 |
 | `.github/workflows/ui-gatekeeper.yml` | CI：静态检查 + PR 边界门禁 + 预览挂载 | M4 |
 | `.github/CODEOWNERS` | 基础设施与 gate.json 的评审归属 | M3 |
@@ -98,6 +99,7 @@ node scripts/skill-output-check.mjs audit-report --feature <f>       # audit-rep
 ui-flow serve [--port 4173]                                          # Server Web 门户（review UI + approve/reject；默认 127.0.0.1）
 node scripts/gen-tokens.mjs [--check]                               # design/tokens.json → tokens.css + 各平台产物
 node scripts/migrate-v2.mjs [--dry-run]                              # v1 → v2 迁移（platforms / ui/<platform> / view_locks）
+node scripts/capture-previews.mjs --feature <f> --print|--check     # 平台四态截图计划 / 产检（web Playwright · 桌面 tauri-driver · 移动 Detox）
 npm run platforms -- list | add <p1,p2> | remove <p1,p2>             # 管理本仓库启用平台（ui-flow.config.json#enabledPlatforms）
 node scripts/ui-flow-check.mjs [--base main] [--skip gate,...]
 node scripts/sync-agents.mjs [--check|--copy]

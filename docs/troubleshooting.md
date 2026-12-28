@@ -219,3 +219,21 @@ CI 的 `Agent shims in sync` 步骤即 `node scripts/sync-agents.mjs --check`，
 | 打回后仍有 `api/` 文件 | reject 未勾选 `--purge` | 重新 reject 时勾选「同时清理 api/ 产物」，或手工删除已登记文件 |
 | 想给别的同事看 | 默认仅本机 | 不建议；如必须临时 `--host 0.0.0.0` 并当面交付 token，用完立刻关闭 |
 
+---
+
+## 11. 多平台（v2.0 M7–M9）
+
+| 现象 | 处理 |
+|------|------|
+| `未登记的 Tier 2 组件：packages/ui-mobile/src/adapters/...` | 在 `packages/ui-mobile/tiers.json` 登记（`platform`、`tier: 2`、`reason`、`tonic_version_checked`、`approved_by: human:<name>`、`approved_at`） |
+| `platform=web 与包路径不一致（期望 packages/ui/）` | 组件的 `platform` 与包不对应：web→`packages/ui`，macos/windows/linux→`packages/ui-desktop`，android/ios→`packages/ui-mobile` |
+| `tier=2 但路径目录是 tonic/` | Tier 目录固定：1→`tonic/`，2→`antd/` 或 `adapters/`，3→`custom/` |
+| `平台 android 越界导入` / `_shared 不得导入平台 UI 包` | 各平台只能导入各自 UI 包：web `@ui-flow/ui`；桌面 `@ui-flow/ui-desktop` + `@ui-flow/ui`；移动 `@ui-flow/ui-mobile`；`ui/_shared` 不得导入任何平台 UI 包 |
+| `业务直接导入 @tauri-apps/api 被拦` | Tauri API 只能经 `packages/ui-desktop/src/adapters/tauri-adapter/` 暴露，业务从 `@ui-flow/ui-desktop` 导入 |
+| Kotlin/Swift 的 `import native-base` 被拦 | 原生语言按 `platforms.<p>.bannedImports` 扫描 `import` 语句，改走已登记适配器 |
+| `缺少分类「dpi-scaling」` / `「touch-target」` 等 | 平台审计分类按 `variant.platform` 必需：桌面 4 类、移动 4 类，基线见 `skills/ui-audit-guidelines/references/platforms/<p>.md` |
+| `PLATFORM_MISMATCH`（approve --platform） | `--platform` 必须与 `--variant` 的平台一致；先 `gate.mjs status` 看变体平台 |
+| `capture-previews --check` 报缺失/空文件 | 按 `--print` 输出的平台适配器命令（或 `docs/ui-flow/platforms/tauri.md` / `react-native.md`）生成四态截图并提交；空文件不算产出 |
+| D3=B 拆 feature 后一个平台打回影响别的平台 | 不应发生：每个 `<feature>-<platform>` 独立 `gate.json`；确认是否误改同一 feature 目录 |
+| 桌面/移动包未安装到业务仓库 | 重新运行 `ui-flow init`（`packages/ui-desktop` / `packages/ui-mobile` 属 OWNED，缺失时会安装） |
+

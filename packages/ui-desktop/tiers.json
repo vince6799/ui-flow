@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "components": [
+    {
+      "id": "desktop-tonic-provider",
+      "name": "TonicMountDesktop",
+      "platform": "macos",
+      "tier": 1,
+      "path": "packages/ui-desktop/src/tonic/provider.tsx",
+      "replacement_plan": "Tonic 语义 → 桌面主题（Tauri WebView）；D1=B 决策共享 macos/windows/linux"
+    },
+    {
+      "id": "desktop-primitives",
+      "name": "DesktopPrimitives",
+      "platform": "macos",
+      "tier": 1,
+      "path": "packages/ui-desktop/src/tonic/primitives.tsx",
+      "replacement_plan": "窗口/菜单/托盘/快捷键/系统对话框/多窗口状态原语；Tonic UI v3 提供等价桌面 API 后替换"
+    },
+    {
+      "id": "tauri-adapter",
+      "name": "TauriAdapter",
+      "platform": "macos",
+      "tier": 2,
+      "path": "packages/ui-desktop/src/adapters/tauri-adapter/",
+      "reason": "桌面壳层必须通过 Tauri API 访问窗口/菜单/托盘；Tonic 与 React 均不提供系统集成，经适配器隔离 @tauri-apps/api，业务与 ui-desktop 其它目录禁止直接导入",
+      "tonic_version_checked": "3.0.0",
+      "approved_by": "human:vince_ding",
+      "approved_at": "2025-01-03",
+      "replacement_plan": "保持 Tier 2 适配器，随 Tauri 2.x API 变更只改本目录"
+    }
+  ]
+}

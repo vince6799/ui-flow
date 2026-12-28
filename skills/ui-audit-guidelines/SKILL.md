@@ -19,9 +19,11 @@ order: 4
 | major | 对齐偏差 > 2px；表格数字非 `tabular-nums`；按钮文案含歧义（单独的「确定」「OK」）；加载态引发布局跳动 |
 | minor | 其它一致性问题（间距刻度、图标语义、文案大小写） |
 
-## 固定分类
+## 固定分类（web 基线）
 
 `alignment` · `numbers` · `states` · `copy` · `contrast` · `a11y` · `motion` · `density`
+
+**平台专属分类（按变体 `variant.platform` 启停，契约会校验必需项）**：桌面（macos/windows/linux）`dpi-scaling` · `screen-reader` · `keyboard-shortcuts` · `window-states`；移动（android/ios）`touch-target` · `dynamic-type` · `safe-area` · `screen-reader`。基线与度量见 `references/platforms/<platform>.md`；报告中写 `platform` 字段（或由 `checkAuditReportFile` 从 gate 推导）。
 
 ## 步骤
 

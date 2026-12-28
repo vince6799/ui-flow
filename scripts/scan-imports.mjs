@@ -1,13 +1,18 @@
-// 静态扫描：拦截 features/ 绕过 packages/ui 直接导入 antd / @ant-design/* / @tonic-ui/*，
-// 以及通过相对路径深入 packages/ui/src 的“深度导入”。
+// 静态扫描（v2.0 多平台）：
+//   1) features/** 只允许从对应平台的 UI 包导入（web: @ui-flow/ui；desktop: @ui-flow/ui-desktop 或 @ui-flow/ui；
+//      mobile: @ui-flow/ui-mobile），禁止裸导入被禁第三方 UI 库、禁止跨平台包导入、禁止深度导入 packages/ui*/src
+//   2) features/<f>/ui/_shared/** 不得导入任何平台 UI 包或被禁 UI 库
+//   3) 原生语言（.swift / .kt / .java）按平台配置的 bannedImports 扫描 import 语句
 
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { globToRegExp, matchAny, toPosix } from "./lib/paths.mjs";
+import { PLATFORMS, PLATFORM_GROUP } from "./lib/platforms.mjs";
 
 const CODE_EXT = new Set([".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs"]);
 const STYLE_EXT = new Set([".css", ".scss", ".less"]);
-const IMPORT_RES = [
+const NATIVE_EXT = new Set([".swift", ".kt", ".java"]);
+const JS_IMPORT_RES = [
   /\bimport\s+(?:type\s+)?[^;]*?\sfrom\s*["']([^"']+)["']/g,
   /\bimport\s*["']([^"']+)["']/g,
   /\brequire\(\s*["']([^"']+)["']\s*\)/g,
@@ -16,8 +21,17 @@ const IMPORT_RES = [
   /@(?:import|use|forward)\s+["']([^"']+)["']/g,
   /\bcomposes:\s*[^;]*?\sfrom\s*["']([^"']+)["']/g,
 ];
+const NATIVE_IMPORT_RE = /^\s*import\s+([A-Za-z0-9_.\-]+)/gm;
 
-/** 'antd/lib/x' -> 'antd'；'@ant-design/icons/lib' -> '@ant-design/icons' */
+// 跨平台导入拦截（v2.0）
+const CROSS_PLATFORM_BANNED = Object.freeze({
+  web: ["@ui-flow/ui-desktop", "@ui-flow/ui-mobile", "react-native", "@tauri-apps/api", "@tauri-apps/*"],
+  desktop: ["@ui-flow/ui-mobile", "react-native", "react-native-*"],
+  mobile: ["@ui-flow/ui", "@ui-flow/ui-desktop", "antd", "@ant-design/*", "@tonic-ui/*", "tonic-ui"],
+  shared: ["@ui-flow/ui", "@ui-flow/ui-desktop", "@ui-flow/ui-mobile", "react-native", "antd", "@ant-design/*", "@tonic-ui/*", "tonic-ui", "@tauri-apps/*"],
+});
+
+/** 'antd/lib/x' 的包名提取：'antd'；'@ant-design/icons/lib' → '@ant-design/icons' */
 export function packageName(specifier) {
   const s = specifier.trim();
   if (s.startsWith("@")) {
@@ -29,12 +43,43 @@ export function packageName(specifier) {
 
 function specifiersOf(content) {
   const out = new Set();
-  for (const re of IMPORT_RES) {
+  for (const re of JS_IMPORT_RES) {
     re.lastIndex = 0;
     let m;
     while ((m = re.exec(content))) out.add(m[1]);
   }
   return out;
+}
+
+function nativeSpecifiersOf(content) {
+  const out = new Set();
+  let m;
+  NATIVE_IMPORT_RE.lastIndex = 0;
+  while ((m = NATIVE_IMPORT_RE.exec(content))) out.add(m[1]);
+  return out;
+}
+
+/** 从路径推断平台：features/<f>/ui/<platform>/...；ui/_shared 返回 "shared"；其它返回 null */
+export function platformOfPath(relPath) {
+  const m = /^features\/[a-z0-9][a-z0-9-]*\/ui\/(_shared|[a-z]+)\//.exec(relPath);
+  if (!m) return null;
+  if (m[1] === "_shared") return "shared";
+  return PLATFORMS.includes(m[1]) ? m[1] : null;
+}
+
+/** 某路径应禁止的导入包列表 */
+export function bannedForPath(relPath, cfg) {
+  const groupOf = (p) => PLATFORM_GROUP[p] ?? "web";
+  const platform = platformOfPath(relPath);
+  if (platform === "shared") return CROSS_PLATFORM_BANNED.shared;
+  if (platform) {
+    const grp = groupOf(platform);
+    const cfgList = cfg.platforms?.[platform]?.bannedImports ?? [];
+    const base = [...(cfg.bannedImports ?? []), ...cfgList, ...CROSS_PLATFORM_BANNED[grp]];
+    return [...new Set(base)];
+  }
+  // 非 ui/ 下的 features 代码（如 api/、通用工具）：沿用 web 规则，禁止裸导入 UI 库
+  return [...new Set([...(cfg.bannedImports ?? []), ...CROSS_PLATFORM_BANNED.web])];
 }
 
 async function walk(dir, acc) {
@@ -61,27 +106,43 @@ export async function scanImports(root, cfg) {
   const files = await walk(path.join(root, cfg.featuresDir), []);
   let scanned = 0;
   for (const abs of files) {
-    const ext = path.extname(abs);
-    if (!CODE_EXT.has(ext) && !STYLE_EXT.has(ext)) continue;
+    const ext = path.extname(abs).toLowerCase();
+    const isJS = CODE_EXT.has(ext) || STYLE_EXT.has(ext);
+    const isNative = NATIVE_EXT.has(ext);
+    if (!isJS && !isNative) continue;
     scanned++;
     const relPath = toPosix(path.relative(root, abs));
     const content = await readFile(abs, "utf8");
     const lines = content.split("\n");
+    const platform = platformOfPath(relPath);
+    const bannedList = bannedForPath(relPath, cfg);
     const banned = new Set();
-    for (const spec of specifiersOf(content)) {
-      const pkg = packageName(spec);
-      if (matchAny(pkg, cfg.bannedImports) || (pkg === "antd" && matchAny(spec, cfg.bannedImports))) banned.add(spec);
-      // 深度导入：../../packages/ui/src/...
-      if (/(^|\/)packages\/ui\/src\//.test(spec) && !spec.startsWith("@")) banned.add(spec);
+
+    if (isNative) {
+      for (const spec of nativeSpecifiersOf(content)) {
+        if (matchAny(spec, bannedList) || bannedList.some((b) => !b.includes("*") && spec.startsWith(b))) banned.add(spec);
+      }
+    } else {
+      for (const spec of specifiersOf(content)) {
+        const pkg = packageName(spec);
+        if (matchAny(pkg, bannedList) || matchAny(spec, bannedList)) banned.add(spec);
+        // 深度导入：packages/ui*/src/...
+        if (/(^|\/)packages\/ui(?:-desktop|-mobile)?\/src\//.test(spec) && !spec.startsWith("@")) banned.add(spec);
+      }
     }
     if (!banned.size) continue;
     lines.forEach((line, i) => {
       for (const spec of banned) {
-        // 带引号精确匹配，避免 "@tonic-ui/react" 的行同时命中 "tonic-ui"
-        if (line.includes(`"${spec}"`) || line.includes(`'${spec}'`)) {
-          const why = /packages\/ui\/src\//.test(spec) ? "深度导入，请改用包入口" : "裸导入被禁包";
-          violations.push(`${relPath}:${i + 1}: ${why} "${spec}"（只允许从 ${cfg.uiPackageName} 导入）`);
-        }
+        const hit = isNative ? new RegExp(`^\\s*import\\s+${spec.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`).test(line) : line.includes(`"${spec}"`) || line.includes(`'${spec}'`);
+        if (!hit) continue;
+        const why = /packages\/ui(?:-desktop|-mobile)?\/src\//.test(spec)
+          ? "深度导入，请改用包入口"
+          : platform === "shared"
+            ? "ui/_shared 不得导入平台 UI 包或被禁 UI 库"
+            : platform
+              ? `平台 ${platform} 越界导入（只允许导入该平台的 UI 包：${cfg.platforms?.[platform]?.uiPackage ?? "对应包"}${PLATFORM_GROUP[platform] === "desktop" ? " 或 @ui-flow/ui" : ""}）`
+              : "裸导入被禁包";
+        violations.push(`${relPath}:${i + 1}: ${why} "${spec}"`);
       }
     });
   }
@@ -90,9 +151,9 @@ export async function scanImports(root, cfg) {
 
 const isMain = process.argv[1] && import.meta.url === new URL(`file://${path.resolve(process.argv[1])}`).href;
 if (isMain) {
-  const { parseArgs, fail, ok } = await import("./cli.mjs");
-  const { loadConfig } = await import("./config.mjs");
-  const { resolveRoot } = await import("./paths.mjs");
+  const { parseArgs, fail, ok } = await import("./lib/cli.mjs");
+  const { loadConfig } = await import("./lib/config.mjs");
+  const { resolveRoot } = await import("./lib/paths.mjs");
   const args = parseArgs(process.argv.slice(2));
   const root = resolveRoot(args.root);
   const cfg = await loadConfig(root);
@@ -101,6 +162,6 @@ if (isMain) {
   else {
     console.error(`✗ 发现 ${result.violations.length} 处越界导入：`);
     for (const v of result.violations) console.error(`    ${v}`);
-    fail("请通过 packages/ui 导出的组件访问 UI 库，或在 packages/ui 中登记适配器");
+    fail("请通过各平台的 packages/ui* 导出组件访问 UI 库；跨平台导入与未登记适配器均被禁止");
   }
 }

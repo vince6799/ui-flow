@@ -149,35 +149,39 @@ export async function writeDesignDirection(root, feature) {
   return rel;
 }
 
-export function goodAuditReport(feature, variant = "V1") {
+export function goodAuditReport(feature, variant = "V1", { platform = "web" } = {}) {
+  const base = ["alignment", "numbers", "states", "copy", "contrast", "a11y", "motion", "density"];
+  const platformExtras = {
+    web: [],
+    macos: ["dpi-scaling", "screen-reader", "keyboard-shortcuts", "window-states"],
+    windows: ["dpi-scaling", "screen-reader", "keyboard-shortcuts", "window-states"],
+    linux: ["dpi-scaling", "screen-reader", "keyboard-shortcuts", "window-states"],
+    android: ["touch-target", "dynamic-type", "safe-area", "screen-reader"],
+    ios: ["touch-target", "dynamic-type", "safe-area", "screen-reader"],
+  }[platform] ?? [];
+  const checks = [
+    ...base.map((rule) => ({ rule, status: rule === "motion" ? "na" : "pass", note: rule === "motion" ? "无过渡" : "" })),
+    ...platformExtras.map((rule) => ({ rule, status: "pass", note: "" })),
+    ...[1, 2, 3].map((i) => ({ rule: `forbidden:${i}`, status: "pass", note: "" })),
+  ];
   return {
     schema_version: 1,
     skill: "ui-audit-guidelines",
     feature,
     variant,
+    platform,
     audited_at: "2025-01-02T00:00:00Z",
     baseline: `specs/${feature}/design-direction.md`,
-    checks: [
-      { rule: "alignment", status: "pass", note: "" },
-      { rule: "numbers", status: "pass", note: "" },
-      { rule: "states", status: "pass", note: "" },
-      { rule: "copy", status: "pass", note: "" },
-      { rule: "contrast", status: "pass", note: "" },
-      { rule: "a11y", status: "pass", note: "" },
-      { rule: "motion", status: "na", note: "无过渡" },
-      { rule: "density", status: "pass", note: "" },
-      { rule: "forbidden:1", status: "pass", note: "" },
-      { rule: "forbidden:2", status: "pass", note: "" },
-      { rule: "forbidden:3", status: "pass", note: "" },
-    ],
+    checks,
     items: [],
     blocker_count: 0,
   };
 }
 
-export async function writeAuditReport(root, feature, variant = "V1", overrides = {}) {
+export async function writeAuditReport(root, feature, variant = "V1", overrides = {}, opts = {}) {
   const rel = `specs/${feature}/audit-report.json`;
-  await write(path.join(root, rel), JSON.stringify({ ...goodAuditReport(feature, variant), ...overrides }, null, 2));
+  const platform = opts.platform ?? overrides.platform ?? "web";
+  await write(path.join(root, rel), JSON.stringify({ ...goodAuditReport(feature, variant, { platform }), ...overrides }, null, 2));
   return rel;
 }
 
@@ -211,7 +215,7 @@ export async function writeIntegration(root, feature, files, { platforms = ["web
   for (const p of platforms) {
     view_locks[p] = `specs/${feature}/view-lock.${p}.json`;
     view_verified[p] = true;
-    await write(path.join(root, view_locks[p]), JSON.stringify({ platform: p, variant: "V1", nodes: [{ key: "dt-root" }] }, null, 2));
+    await write(path.join(root, view_locks[p]), JSON.stringify({ platform: p, variant: "V1", nodes: [{ testid: "dt-root" }] }, null, 2));
   }
   const integration = {
     openapi_ref: "api/openapi.yaml#/paths/~1v1~1orders",

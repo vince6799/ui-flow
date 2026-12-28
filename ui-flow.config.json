@@ -14,7 +14,10 @@
   "tokensFile": "design/tokens.css",
   "protectedPaths": [
     "packages/ui/**",
-    "design/tokens.css"
+    "packages/ui-*/**",
+    "design/tokens.css",
+    "design/tokens.json",
+    "design/generated/**"
   ],
   "bannedImports": [
     "antd",

@@ -78,7 +78,7 @@ export function statusOfError(e) {
  * @param {{variant_id:string, by:string, checklist_ref?:string, comment?:string, waiveAuditReason?:string, source?:"cli"|"web", confirm?:Function, now?:string}} opts
  */
 export async function approveFeature(root, cfg, feature, opts = {}) {
-  const { variant_id, by, checklist_ref, comment, waiveAuditReason, source = "cli", confirm, now } = opts;
+  const { variant_id, by, checklist_ref, comment, waiveAuditReason, source = "cli", confirm, now, platform } = opts;
   const gate = await readGateFile(root, cfg, feature);
 
   const audit = await checkAuditReportFile(root, feature, cfg);
@@ -107,6 +107,11 @@ export async function approveFeature(root, cfg, feature, opts = {}) {
 
   if (confirm) await confirm(`approve ${feature} variant ${variant_id} by ${by}${waive ? `（豁免 ${blockers} 个 blocker：${waive.reason}）` : ""}`);
 
+  if (platform !== undefined && platform !== null) {
+    const v = (gate.variants ?? []).find((x) => x.id === variant_id);
+    if (!v) throw new GateError("VARIANT_NOT_FOUND", `变体 ${variant_id} 不存在`);
+    if (v.platform !== platform) throw new GateError("PLATFORM_MISMATCH", `--platform ${platform} 与变体 ${variant_id} 的平台 ${v.platform} 不一致`);
+  }
   const { gate: next } = await transition(gate, "approve", { by, variant_id, checklist_ref, comment, audit_waiver: waive, source }, {
     actorType: "human",
     agentNames: cfg.agentNames,

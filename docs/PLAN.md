@@ -83,28 +83,28 @@
 - [x] `design/tokens.json` 单一来源 + 生成器（`scripts/gen-tokens.mjs`）：CSS 变量、SwiftUI `Color` 扩展 / Asset Catalog、Compose `ColorScheme`、WinUI `ResourceDictionary`、RN `Theme`；`tokens.css` 变为生成物。
 - [x] `ui-flow.config.json#platforms` 配置模型：每个平台的 `stack`、`uiPackage`、`tierDirs{1,2,3}`、`bannedImports`、`importPatterns`（含 Swift/Kotlin 的 `import` 形式）、`previewAdapter`、`viewLockKey`。
 
-### 【v2.0 仅规划】M7：平台隔离底座（Day 15–17）
-- [ ] 按决策栈创建 `packages/ui-<stack>`：Tier 1 目录（Tonic 语义 → 平台主题映射，仅此目录可导入平台设计系统/第三方设计库）、Tier 2 适配器目录、Tier 3 自建模板；导出统一入口 `@ui-flow/ui[-<stack>]`。
-- [ ] `tiers.json` 增加 `platform` 字段；`check-tiers.mjs` 按平台配置扫描 Tier 目录，校验 `path` 与 `platform/tier` 一致；未登记拦截规则不变。
-- [ ] `scan-imports.mjs` 按平台：web 规则不变；新增跨平台导入拦截（如 web 组件进入 RN、RN 组件进入 web、平台代码直接导入被禁第三方 UI 库）；原生语言按 `importPatterns` 扫描。
-- [ ] 桌面壳层 Tier 1 原语（**D1=B：Tauri**）：窗口、菜单、托盘、快捷键、系统对话框、多窗口状态的 Tonic 风格封装（`@ui-flow/ui-desktop/src/tonic/`）；四态 Mock 增加窗口态（最小化/最大化/多 DPI）；Tauri 壳层用 `@tauri-apps/api`（经适配器隔离，业务不得直接导入）。
-- [ ] 移动端 Tier 1 原语（若 RN）：导航（栈/Tab）、安全区、触控反馈、Dynamic Type/字体缩放、深色模式；四态 Mock 通过 `__UI_FLOW_STATE__` 注入。
-- [ ] CODEOWNERS 扩展到 `packages/ui-*/` 与 `design/tokens.json`；`check-boundaries` R1 把新包与 `tokens.json` 纳入受保护路径。
+### M7：平台隔离底座（Day 15–17，已交付）
+- [x] 按决策栈创建 `packages/ui-<stack>`：Tier 1 目录（Tonic 语义 → 平台主题映射，仅此目录可导入平台设计系统/第三方设计库）、Tier 2 适配器目录、Tier 3 自建模板；导出统一入口 `@ui-flow/ui[-<stack>]`。
+- [x] `tiers.json` 增加 `platform` 字段；`check-tiers.mjs` 按平台配置扫描 Tier 目录，校验 `path` 与 `platform/tier` 一致；未登记拦截规则不变。
+- [x] `scan-imports.mjs` 按平台：web 规则不变；新增跨平台导入拦截（如 web 组件进入 RN、RN 组件进入 web、平台代码直接导入被禁第三方 UI 库）；原生语言按 `importPatterns` 扫描。
+- [x] 桌面壳层 Tier 1 原语（**D1=B：Tauri**）：窗口、菜单、托盘、快捷键、系统对话框、多窗口状态的 Tonic 风格封装（`@ui-flow/ui-desktop/src/tonic/`）；四态 Mock 增加窗口态（最小化/最大化/多 DPI）；Tauri 壳层用 `@tauri-apps/api`（经适配器隔离，业务不得直接导入）。
+- [x] 移动端 Tier 1 原语（若 RN）：导航（栈/Tab）、安全区、触控反馈、Dynamic Type/字体缩放、深色模式；四态 Mock 通过 `__UI_FLOW_STATE__` 注入。
+- [x] CODEOWNERS 扩展到 `packages/ui-*/` 与 `design/tokens.json`；`check-boundaries` R1 把新包与 `tokens.json` 纳入受保护路径。
 
-### 【v2.0 仅规划】M8：Skill 与 CI 多平台化（Day 18–20）
-- [ ] `brief-griller`：frontmatter `platforms`；针对平台的拷问题（导航范式、触控 vs 键盘、横竖屏、窗口最小尺寸、离线）走既有「≤2 轮选择题 + default」规则；非 web 平台若栈未决策 → lint 失败并提示先走 M6 决策门。
-- [ ] `design-director`：基调词按平台分别给出（桌面：键盘优先、高密度表格、多窗口；移动：单手可达、48dp/44pt 触控、底部导航；Web 不变）；Tonic 语义对齐表按平台引用 `references/platforms/<p>.md`；正文不增长。
-- [ ] `brief-to-variants`：每个声明平台 ≥ 1 个变体，四态截图由 `capture-previews.mjs` 的平台适配器生成（**D1=B Tauri**：桌面端 Playwright 连 Tauri WebView，或 `tauri-driver` + WebDriver；**D2=A RN**：Detox/Maestro，android 走 `adb` 模拟器、ios 走 `xcrun simctl`；web 仍 Playwright）；`gate.mjs ready` 校验「每声明平台每变体四态齐全」。
-- [ ] `ui-audit-guidelines`：`checks[]` 新增平台专属分类（`touch-target` · `dynamic-type` · `safe-area` · `dpi-scaling` · `screen-reader` · `keyboard-shortcuts` · `window-states`），按平台启停；度量方法与法规基线放 `references/platforms/<p>.md`（macOS HIG / Windows Fluent+WCAG / GNOME HIG / Material 3 / iOS HIG）。
-- [ ] `ui-gatekeeper`：checklist 按平台分组；`approve` 命令带 `--platform <p>`；呈审时标明「已审批平台 / 待审批平台」。
-- [ ] `api-integrator`：DTO 映射共享，视图锁按平台生成 `view-lock.<platform>.json`（键名：web/electron `testid`、RN `testID`、Compose `testTag`、SwiftUI `accessibilityIdentifier`）；集成后逐平台校验 `view_verified`。
-- [ ] CI：静态检查按平台配置运行；预览 artifact 与 PR 评论按平台分组；模拟器截图作为夜间可选 job（D4=B 时必选）；`sync-agents --check` 不变。
+### M8：Skill 与 CI 多平台化（Day 18–20，已交付）
+- [x] `brief-griller`：frontmatter `platforms`；针对平台的拷问题（导航范式、触控 vs 键盘、横竖屏、窗口最小尺寸、离线）走既有「≤2 轮选择题 + default」规则；非 web 平台若栈未决策 → lint 失败并提示先走 M6 决策门。
+- [x] `design-director`：基调词按平台分别给出（桌面：键盘优先、高密度表格、多窗口；移动：单手可达、48dp/44pt 触控、底部导航；Web 不变）；Tonic 语义对齐表按平台引用 `references/platforms/<p>.md`；正文不增长。
+- [x] `brief-to-variants`：每个声明平台 ≥ 1 个变体，四态截图由 `capture-previews.mjs` 的平台适配器生成（**D1=B Tauri**：桌面端 Playwright 连 Tauri WebView，或 `tauri-driver` + WebDriver；**D2=A RN**：Detox/Maestro，android 走 `adb` 模拟器、ios 走 `xcrun simctl`；web 仍 Playwright）；`gate.mjs ready` 校验「每声明平台每变体四态齐全」。
+- [x] `ui-audit-guidelines`：`checks[]` 新增平台专属分类（`touch-target` · `dynamic-type` · `safe-area` · `dpi-scaling` · `screen-reader` · `keyboard-shortcuts` · `window-states`），按平台启停；度量方法与法规基线放 `references/platforms/<p>.md`（macOS HIG / Windows Fluent+WCAG / GNOME HIG / Material 3 / iOS HIG）。
+- [x] `ui-gatekeeper`：checklist 按平台分组；`approve` 命令带 `--platform <p>`；呈审时标明「已审批平台 / 待审批平台」。
+- [x] `api-integrator`：DTO 映射共享，视图锁按平台生成 `view-lock.<platform>.json`（键名：web/electron `testid`、RN `testID`、Compose `testTag`、SwiftUI `accessibilityIdentifier`）；集成后逐平台校验 `view_verified`。
+- [x] CI：静态检查按平台配置运行；预览 artifact 与 PR 评论按平台分组；模拟器截图作为夜间可选 job（D4=B 时必选）；`sync-agents --check` 不变。
 
-### 【v2.0 仅规划】M9：并发、一致性与发布（Day 21–22）
-- [ ] 并发压测新增（**按 D3=B 拆 feature 方案**）：同一需求拆为 `orders-web` / `orders-macos` / `orders-android` 三个 platform feature（brief 互相引用）分别在 worktree 中并行；验证各 feature 的 `gate.json` 独立审批/打回互不串写；`orders-web` 审批通过后仅其 `features/orders-web/api/` 放行，`orders-macos` 未审批的 `api/` 仍被阻断；`orders-android` 打回不影响 `orders-web` 的 `ui_approved`。`windows` / `linux` / `ios` 同构用例复用同一夹具参数化。
-- [ ] 跨 Agent 一致性：三份 Agent 产出的 `design-direction.md`（含平台基调词）与 `audit-report.json`（含平台分类）通过同一契约校验器并可 3×3 交叉。
-- [ ] 令牌一致性测试：`tokens.json` 变更后各平台生成物未更新 → CI 失败（类似 `sync-agents --check`）。
-- [ ] 文档：`docs/ui-flow/platforms/<stack>.md` 接入指南（环境、模拟器、截图、签名）；故障排查新增平台章节；`CHANGELOG` 2.0.0 与迁移说明。
+### M9：并发、一致性与发布（Day 21–22，已交付）
+- [x] 并发压测新增（**按 D3=B 拆 feature 方案**）：同一需求拆为 `orders-web` / `orders-macos` / `orders-android` 三个 platform feature（brief 互相引用）分别在 worktree 中并行；验证各 feature 的 `gate.json` 独立审批/打回互不串写；`orders-web` 审批通过后仅其 `features/orders-web/api/` 放行，`orders-macos` 未审批的 `api/` 仍被阻断；`orders-android` 打回不影响 `orders-web` 的 `ui_approved`。`windows` / `linux` / `ios` 同构用例复用同一夹具参数化。
+- [x] 跨 Agent 一致性：三份 Agent 产出的 `design-direction.md`（含平台基调词）与 `audit-report.json`（含平台分类）通过同一契约校验器并可 3×3 交叉。
+- [x] 令牌一致性测试：`tokens.json` 变更后各平台生成物未更新 → CI 失败（类似 `sync-agents --check`）。
+- [x] 文档：`docs/ui-flow/platforms/<stack>.md` 接入指南（环境、模拟器、截图、签名）；故障排查新增平台章节；`CHANGELOG` 2.0.0 与迁移说明。
 
 
 ### M10：Server Web 页面 —— 交互式工作流门户（Day 23–25，已交付）
@@ -204,9 +204,9 @@
 - [x] M6 人工决策门 D1–D4 已拍板：**D1=B Tauri · D2=A React Native（默认）· D3=B 按平台拆 feature 分阶段解锁 · D4=A 本地截图提交（默认）**（实施时写入 `ui-flow.config.json#platforms`）
 - [x] M6 协议 v2.0：brief `platforms`、gate `platforms[]` 与 `variant.platform` / `approval.platform`、`view_locks` 取代 `dom_lock_path`
 - [x] M6 目录布局 `ui/<platform>/V<n>` + `migrate-v2.mjs`；`design/tokens.json` + `gen-tokens.mjs`
-- [ ] M7 `packages/ui-<stack>` 骨架、`tiers.json.platform`、按平台的导入扫描与边界规则
-- [ ] M8 六个 Skill 的平台化（正文不增长，平台细节入 `references/platforms/<p>.md`）、`capture-previews.mjs`、按平台 CI
-- [ ] M9 多平台并发/一致性测试、平台文档、CHANGELOG 2.0.0
+- [x] M7 `packages/ui-<stack>` 骨架、`tiers.json.platform`、按平台的导入扫描与边界规则
+- [x] M8 六个 Skill 的平台化（正文不增长，平台细节入 `references/platforms/<p>.md`）、`capture-previews.mjs`、按平台 CI
+- [x] M9 多平台并发/一致性测试、平台文档、CHANGELOG 2.2.0
 - [x] M10（v2.1）Server Web 页面：`scripts/server.mjs` + `web/` 单页（feature 列表 / brief / 调子 / 四态对照 / 审计 / checklist）+ approve/reject 面板 + 一次性 token 防 Agent 自助审批 + `scripts/lib/approve.mjs` 共用状态机 + `tests/server.test.mjs` + 文档
 - [ ] M11（v2.2 仅规划）ADR 决策记录体系：`docs/adr/`（`_template.md` + `README.md` 索引）+ 回填历史 ADR 0001–0008 + `scripts/check-adr.mjs`（CI `adr` 步骤）+ 受保护路径变更强制 ADR（或 `adr-not-needed`）+ PR 模板/CODEOWNERS/AGENTS 硬规则 + `tests/adr.test.mjs` + 文档；**整个开发过程遵循 ADR（Proposed → Accepted → 实现）**
 

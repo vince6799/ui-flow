@@ -22,7 +22,7 @@ order: 2
 
 ## 步骤
 
-1. 读 brief §1–§3 与 §7 Component Hints；读 `design/tokens.css` 可用令牌；读 `packages/ui/tiers.json` 可用层级。
+1. 读 brief §1–§3 与 §7 Component Hints；读 `design/tokens.json` 可用令牌；读各 UI 包的 `tiers.json` 可用层级；若 brief `platforms` 含非 web 平台，读取 `references/platforms/<platform>.md` 追加平台专属基调词与层次规则（正文不堆细节）。
 2. 推导 **5–8 个基调词**，每个附一句「在本功能意味着什么」，必须可度量（行高、一屏行数、反馈方式、信息优先级）。
 3. 写 **禁止清单**：默认禁止（上表左列）+ 本功能追加（来自 brief 的 Out of scope / Decisions）。
 4. 写 **Tonic 语义对齐表**：每个 UI 区域 → Tonic 组件/令牌 + Tier；Tier 2/3 只能引用 `tiers.json` 已登记组件。

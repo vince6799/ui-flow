@@ -5,47 +5,106 @@
   "description": "Tier 1 = Tonic UI v3 直接使用；Tier 2 = AntD 经 packages/ui/src/antd 适配器隔离；Tier 3 = packages/ui/src/custom 下 Tonic 风格自建。Tier 2/3 必须填写 reason 并经人工批准。",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "components"],
+  "required": [
+    "schema_version",
+    "components"
+  ],
   "properties": {
-    "schema_version": { "const": 1 },
+    "schema_version": {
+      "const": 1
+    },
     "components": {
       "type": "array",
-      "items": { "$ref": "#/$defs/component" }
+      "items": {
+        "$ref": "#/$defs/component"
+      }
     }
   },
   "$defs": {
     "component": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "name", "tier", "path"],
+      "required": [
+        "id",
+        "name",
+        "platform",
+        "tier",
+        "path"
+      ],
       "properties": {
-        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
-        "name": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$", "description": "导出的 React 组件名" },
-        "tier": { "enum": [1, 2, 3] },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+        },
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Za-z0-9]*$",
+          "description": "导出的 React 组件名"
+        },
+        "tier": {
+          "enum": [
+            1,
+            2,
+            3
+          ]
+        },
         "path": {
           "type": "string",
-          "pattern": "^packages/ui/src/(tonic|antd|custom)/",
-          "description": "必须与 tier 对应：1→tonic/，2→antd/，3→custom/"
+          "pattern": "^packages/ui(?:-(?:desktop|mobile))?/src/(tonic|antd|adapters|custom)/",
+          "description": "必须与 tier 对应：1→tonic/，2→antd/ 或 adapters/，3→custom/"
         },
         "reason": {
           "type": "string",
           "minLength": 10,
           "description": "Tier 2/3 必填：为什么不能直接用 Tonic UI v3"
         },
-        "tonic_version_checked": { "type": "string", "minLength": 3 },
+        "tonic_version_checked": {
+          "type": "string",
+          "minLength": 3
+        },
         "approved_by": {
           "type": "string",
           "pattern": "^human:[a-z0-9._-]+$",
           "description": "Tier 2/3 必填，必须以 human: 开头"
         },
-        "approved_at": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}" },
-        "replacement_plan": { "type": "string" }
+        "approved_at": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}"
+        },
+        "replacement_plan": {
+          "type": "string"
+        },
+        "platform": {
+          "enum": [
+            "web",
+            "macos",
+            "windows",
+            "linux",
+            "android",
+            "ios"
+          ],
+          "description": "所属平台（v2.0）；共享桌面包 ui-desktop 登记 platform 为 macos/windows/linux 之一"
+        }
       },
       "allOf": [
         {
-          "if": { "properties": { "tier": { "enum": [2, 3] } } },
+          "if": {
+            "properties": {
+              "tier": {
+                "enum": [
+                  2,
+                  3
+                ]
+              }
+            }
+          },
           "then": {
-            "required": ["reason", "tonic_version_checked", "approved_by", "approved_at"]
+            "required": [
+              "reason",
+              "tonic_version_checked",
+              "approved_by",
+              "approved_at"
+            ]
           }
         }
       ]

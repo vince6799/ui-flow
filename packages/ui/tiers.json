@@ -6,7 +6,8 @@
       "name": "TonicMount",
       "tier": 1,
       "path": "packages/ui/src/tonic/provider.tsx",
-      "replacement_plan": "Tonic UI v3 适配唯一收口点；升级版本只需改此文件"
+      "replacement_plan": "Tonic UI v3 适配唯一收口点；升级版本只需改此文件",
+      "platform": "web"
     },
     {
       "id": "antd-adapter",
@@ -17,7 +18,8 @@
       "tonic_version_checked": "3.0.0",
       "approved_by": "human:vince_ding",
       "approved_at": "2025-01-01",
-      "replacement_plan": "Tonic UI 提供同等能力后回迁 Tier 1"
+      "replacement_plan": "Tonic UI 提供同等能力后回迁 Tier 1",
+      "platform": "web"
     },
     {
       "id": "data-table",
@@ -28,7 +30,8 @@
       "tonic_version_checked": "3.0.0",
       "approved_by": "human:vince_ding",
       "approved_at": "2025-01-01",
-      "replacement_plan": "Tonic UI 提供虚拟表格后回迁 Tier 1"
+      "replacement_plan": "Tonic UI 提供虚拟表格后回迁 Tier 1",
+      "platform": "web"
     },
     {
       "id": "empty-state",
@@ -39,7 +42,8 @@
       "tonic_version_checked": "3.0.0",
       "approved_by": "human:vince_ding",
       "approved_at": "2025-01-01",
-      "replacement_plan": "持续观察 Tonic UI v3 是否提供 EmptyState"
+      "replacement_plan": "持续观察 Tonic UI v3 是否提供 EmptyState",
+      "platform": "web"
     }
   ]
 }

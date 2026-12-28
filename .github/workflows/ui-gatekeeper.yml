@@ -12,6 +12,11 @@ on:
     branches: [main]
   push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      feature:
+        description: '可选：仅输出该 feature 的平台截图计划'
+        required: false
 
 concurrency:
   group: ui-gatekeeper-${{ github.workflow }}-${{ github.ref }}
@@ -70,7 +75,7 @@ jobs:
         run: |
           set -e
           git diff --name-only --diff-filter=ACMR origin/${{ github.base_ref }}...HEAD \
-            -- 'specs/*/previews/*.png' 'specs/*/gate.json' > changed.txt || true
+            -- 'specs/*/previews/**/*.png' 'specs/*/gate.json' > changed.txt || true
           {
             echo "count=$(wc -l < changed.txt | tr -d ' ')"
             echo "files<<EOF"
@@ -83,9 +88,11 @@ jobs:
         with:
           name: ui-previews
           path: |
-            specs/*/previews/*.png
+            specs/*/previews/**/*.png
             specs/*/gate.json
             specs/*/checklist.md
+            specs/*/audit-report.json
+            specs/*/design-direction.md
           retention-days: 14
 
       - name: Sticky PR comment
@@ -100,14 +107,26 @@ jobs:
               if (!m) continue;
               (byFeature[m[1]] ??= []).push(m[2]);
             }
+            // 按平台分组：specs/<f>/previews/<platform>/... ；旧布局 previews/V1-*.png 归为 web
+            const platformOf = (rest) => {
+              const p = rest.match(/^previews\/([a-z]+)\//);
+              return p && ["web","macos","windows","linux","android","ios"].includes(p[1]) ? p[1] : "web";
+            };
             const body = [
-              "## 🔒 ui-flow 门禁预览",
+              "## 🔒 ui-flow 门禁预览（按平台分组）",
               "",
-              ...Object.entries(byFeature).flatMap(([feature, list]) => [
-                `### \`${feature}\``,
-                ...list.map((f) => `- \`specs/${feature}/${f}\``),
-                "",
-              ]),
+              ...Object.entries(byFeature).flatMap(([feature, list]) => {
+                const platforms = {};
+                for (const f of list) (platforms[platformOf(f)] ??= []).push(f);
+                return [
+                  `### \`${feature}\``,
+                  ...Object.entries(platforms).flatMap(([pl, files]) => [
+                    `- **平台 \`${pl}\`**`,
+                    ...files.map((f) => `  - \`specs/${feature}/${f}\``),
+                  ]),
+                  "",
+                ];
+              }),
               "截图已上传为 artifact `ui-previews`（保留 14 天）。",
               "审批请由**人工**在本地执行：`node scripts/gate.mjs approve --feature <feature> --by <姓名> --variant V<n>`",
               "<sub>ui-gatekeeper workflow · 由 CI 自动维护，勿手改</sub>",
@@ -122,3 +141,22 @@ jobs:
             } else {
               await github.rest.issues.createComment({ owner: context.repo.owner, repo: context.repo.repo, issue_number: context.issue.number, body });
             }
+
+  # 可选：平台模拟器/驱动器截图（D4=A 默认本地生成；设为 vars.UI_FLOW_SIMULATOR_PREVIEWS=true 才启用）
+  simulator-previews:
+    name: Platform previews plan (optional)
+    if: github.event_name == 'workflow_dispatch' && vars.UI_FLOW_SIMULATOR_PREVIEWS == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Print platform capture plans & check existing previews
+        run: |
+          for f in specs/*/gate.json; do
+            feat=$(basename "$(dirname "$f")")
+            [ "$feat" = "_templates" ] && continue
+            node scripts/capture-previews.mjs --feature "$feat" --print || true
+            node scripts/capture-previews.mjs --feature "$feat" --check || true
+          done

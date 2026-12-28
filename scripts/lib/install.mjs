@@ -26,6 +26,8 @@ export const OWNED = Object.freeze([
   { from: ".github/CODEOWNERS", to: ".github/CODEOWNERS" },
   { from: ".claude-plugin/plugin.json", to: ".claude-plugin/plugin.json" },
   { from: "packages/ui", to: "packages/ui", dir: true },
+  { from: "packages/ui-desktop", to: "packages/ui-desktop", dir: true },
+  { from: "packages/ui-mobile", to: "packages/ui-mobile", dir: true },
 ]);
 
 export const CLAUDE_MD = `@AGENTS.md

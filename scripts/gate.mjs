@@ -28,7 +28,7 @@ const USAGE = `ui-flow gate —— 功能级门禁状态机
   validate  --feature <f> | --all                          校验 Schema、不变量与 history 合法性
   status    --feature <f>                                  打印当前门禁状态
   ready     --feature <f> --variants <variants.json>       draft → ui_ready（校验四态截图与 brief）
-  approve   --feature <f> --by <name> --variant V<n>       ui_ready → ui_approved（仅人工；需 audit-report 无 blocker 或 --waive-audit）
+  approve   --feature <f> --by <name> --variant V<n> [--platform <p>]  ui_ready → ui_approved（仅人工；需 audit-report 无 blocker 或 --waive-audit）
             [--waive-audit "<原因≥8字>"]                 人工豁免审计阻塞项（写入 approval.audit_waiver）
   reject    --feature <f> --by <name> --reason <text>      任意 → draft，重置 ui_approved（仅人工）
   integrate --feature <f> --integration <file>             ui_approved → api_integrated
@@ -232,6 +232,7 @@ await run(async () => {
         checklist_ref: args.checklist,
         comment: args.comment,
         waiveAuditReason: typeof args["waive-audit"] === "string" ? args["waive-audit"] : undefined,
+        platform: args.platform,
         source: "cli",
         confirm: confirmHuman,
       });

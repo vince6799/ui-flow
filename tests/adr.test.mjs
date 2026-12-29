@@ -84,16 +84,23 @@ test("本仓库 ADR：回填 8 篇（feature 前缀）+ adr-0001，格式/索引
   const cfg = await loadConfig(REPO);
   const r = await validateAdrDir(REPO, { adrDir: ADR_DIR, cfg });
   assert.equal(r.ok, true, r.errors.join("\n"));
-  assert.equal(r.adrs.length, 12);
+  assert.equal(r.adrs.length, 14);
   const ids = r.adrs.map((a) => a.adr).sort();
   assert.deepEqual(ids, [
-    "adr-0001", "adr-0002", "adr-0003", "adr-0004", "contracts-0001", "gate-0001", "init-0001", "platform-0001",
-    "portal-0001", "tier-0001", "tokens-0001", "toolkit-0001",
+    "adr-0001", "adr-0002", "adr-0003", "adr-0004", "adr-0005", "contracts-0001", "gate-0001", "init-0001", "platform-0001",
+    "portal-0001", "portal-0002", "tier-0001", "tokens-0001", "toolkit-0001",
   ]);
+  // 替代链：toolkit-0001 与 portal-0001 已被 adr-0005 取代
+  for (const oldId of ["toolkit-0001", "portal-0001"]) {
+    const a = r.adrs.find((x) => x.adr === oldId);
+    assert.equal(a.status, "superseded", `${oldId} 应为 superseded`);
+    assert.deepEqual(a.supersededBy, ["adr-0005"]);
+  }
   // 每个编号都带 feature 前缀（<feature>-<NNNN>）
   assert.ok(r.adrs.every((a) => /^[a-z0-9][a-z0-9-]*-\d{4}$/.test(a.adr)));
   assert.equal(r.adrs.filter((a) => a.retrospective).length, 8);
-  assert.ok(r.adrs.every((a) => a.status === "accepted" && a.deciders.includes("vince6799")));
+  assert.ok(r.adrs.filter((a) => a.status !== "superseded").every((a) => a.status === "accepted" && a.deciders.includes("vince6799")));
+  assert.equal(r.adrs.filter((a) => a.status === "superseded").length, 2);
   assert.ok(ADR_REQUIRED_GLOBS.includes("scripts/lib/**") && ADR_REQUIRED_GLOBS.includes("skills/**") && ADR_REQUIRED_GLOBS.includes("specs/_schemas/**"));
 });
 
@@ -179,27 +186,25 @@ test("ADR 替代链（完整编号）：supersedes / superseded_by 双向一致�
   const cfg = { agentNames: [] };
   const adrDir = path.join(d, ADR_DIR);
 
-  // 合法：toolkit-0002 supersedes toolkit-0001；toolkit-0001 变 superseded + superseded_by toolkit-0002
-  const oldName = "toolkit-0001-toolkit-repo-boundary-and-adr-process.md";
-  const old8 = await readFile(path.join(adrDir, oldName), "utf8");
-  await writeFile(path.join(adrDir, oldName), old8.replace("status: accepted", "status: superseded").replace("related: [M5, v1.1, M11]", 'related: [M5, v1.1, M11]\nsuperseded_by: ["toolkit-0002"]'));
-  await writeFile(path.join(adrDir, "toolkit-0002-new-decision.md"), adrText({ feature: "toolkit", n: 2, supersedes: "toolkit-0001" }));
+  // 合法：chain-0002 supersedes chain-0001；chain-0001 superseded + superseded_by chain-0002
+  await writeFile(path.join(adrDir, "chain-0001-old.md"), adrText({ feature: "chain", n: 1, status: "superseded", supersededBy: "chain-0002" }));
+  await writeFile(path.join(adrDir, "chain-0002-new.md"), adrText({ feature: "chain", n: 2, supersedes: "chain-0001" }));
   await syncAdrIndex(d);
   let r = await validateAdrDir(d, { adrDir: ADR_DIR, cfg });
   assert.equal(r.ok, true, r.errors.join("\n"));
 
   // 缺回引
-  await writeFile(path.join(adrDir, "toolkit-0002-new-decision.md"), adrText({ feature: "toolkit", n: 2 }));
+  await writeFile(path.join(adrDir, "chain-0002-new.md"), adrText({ feature: "chain", n: 2 }));
   r = await validateAdrDir(d, { adrDir: ADR_DIR, cfg });
   assert.ok(r.errors.some((e) => e.includes("未回引 supersedes")), r.errors.join("\n"));
 
   // 指向不存在
-  await writeFile(path.join(adrDir, "toolkit-0002-new-decision.md"), adrText({ feature: "toolkit", n: 2, supersedes: "missing-0042" }));
+  await writeFile(path.join(adrDir, "chain-0002-new.md"), adrText({ feature: "chain", n: 2, supersedes: "missing-0042" }));
   r = await validateAdrDir(d, { adrDir: ADR_DIR, cfg });
   assert.ok(r.errors.some((e) => e.includes("supersedes 指向不存在的 ADR missing-0042")), r.errors.join("\n"));
 
   // superseded 缺 superseded_by
-  await writeFile(path.join(adrDir, "toolkit-0002-new-decision.md"), adrText({ feature: "toolkit", n: 2, status: "superseded" }));
+  await writeFile(path.join(adrDir, "chain-0002-new.md"), adrText({ feature: "chain", n: 2, status: "superseded" }));
   r = await validateAdrDir(d, { adrDir: ADR_DIR, cfg });
   assert.ok(r.errors.some((e) => e.includes("必须填写 superseded_by")), r.errors.join("\n"));
 });
@@ -211,7 +216,7 @@ test("ADR 索引一致性：未同步被拦；--sync-index 同步后通过；渲
   let r = await validateAdrDir(d, { adrDir: ADR_DIR, cfg });
   assert.ok(r.errors.some((e) => e.includes("索引与 ADR 文件不一致")), r.errors.join("\n"));
   const n = await syncAdrIndex(d);
-  assert.equal(n, 13);
+  assert.equal(n, 15);
   r = await validateAdrDir(d, { adrDir: ADR_DIR, cfg });
   assert.equal(r.ok, true, r.errors.join("\n"));
   const readme = await readFile(path.join(d, ADR_DIR, "README.md"), "utf8");

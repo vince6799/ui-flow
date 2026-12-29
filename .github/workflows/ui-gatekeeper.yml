@@ -55,6 +55,16 @@ jobs:
         if: github.event_name == 'pull_request'
         run: node scripts/ui-flow-check.mjs --skip brief,gate,imports,tiers --base origin/${{ github.base_ref }} ${{ steps.labels.outputs.flags }}
 
+      - name: Boundaries & ADR gate (push to main)
+        if: github.event_name == 'push'
+        run: |
+          set -e
+          BASE="${{ github.event.before }}"
+          case "$BASE" in
+            ""|0000000000000000000000000000000000000000) BASE="HEAD~1" ;;
+          esac
+          node scripts/ui-flow-check.mjs --skip brief,gate,imports,tiers --base "$BASE"
+
       - name: Platform verification (static + tsc if available)
         run: node scripts/verify-platforms.mjs
 

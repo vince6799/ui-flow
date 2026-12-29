@@ -170,42 +170,53 @@
 - [ ] **测试**：`tests/jobs.test.mjs`（队列串行/取消/超时/allowlist 拒绝未知 action/环境与 token 剥离/会话写入 `runs/<node>/<jobId>.json` 并脱敏）；`tests/server-console.test.mjs`（新端点 400/401/403/404/409、文档编辑契约、上传越界/类型/大小、人工 vs Agent 隔离、integrate 前置、UI/CLI 写入字段一致、`/flow` 与 `/history` 数据字段与实时状态）；扩展 `tests/web-portal-e2e.test.mjs` 覆盖浏览器全链路（新建 feature → 编辑 brief → 运行 stub Job → 生成/上传截图 → ready → ADR accept → approve → integrate），并断言：流程图节点状态随操作实时变化、点击节点打开侧边栏、操作历史包含 approve/reject/ready/Job 事件、AI 对话历史显示 prompt 与输出、Job 身份不能 approve/accept。
 - [ ] **文档与发布**：`docs/server.md` 新端点/操作矩阵/安全模型/**流程图与历史侧边栏说明（含 `runs/<node>/<jobId>.json` 结构）**；README、getting-started（Web 全流程 + 流程图/侧边栏操作）、troubleshooting（job 失败/超时/allowlist/token 隔离/上传限制/历史数据缺失）；CHANGELOG `2.6.0`；版本升至 `2.6.0`。
 
-### 【v3.0 规划 / TODO】M13：Code Agent Platform —— Web + CLI（ui-flow 变为其中一个 pack）
+### 【v3.0 规划 / TODO】M13：Code Agent Platform 内核（M13.0 已完成）
 
-> 参考 spec：`code-agent-studio/docs/specs/2026-12-04-explore-code-agent-workflow-spec.md`；本里程碑定义平台内核、full-dev pack、ui-flow pack 与项目模型。**待确认默认（推荐）**：在 `ui-flow` 仓库内演进（平台 + packs）；平台内核 Python 3.12 + FastAPI + React/Vite + SQLite；现有 Node `scripts/` 保留为 ui-flow pack runtime；M12 后端作为 pack 控制台基础。
+> 参考 spec：`code-agent-studio/docs/specs/2026-12-04-explore-code-agent-workflow-spec.md`。**已拍板（2026-12-29，`docs/adr/adr-0005-code-agent-platform.md` accepted）**：
+> ① 仓库：在 `ui-flow` 内演进为「平台 + Workflow Packs」；② 技术栈 **A**：平台内核 Python 3.12 + FastAPI + React/Vite + SQLite，**现有 Node `scripts/` 保留为 `ui-flow pack` 运行时**；③ **M12 前端（M12.4–M12.6）并入 M15.1**（M12 后端已在 `2.6.0` 交付）；`toolkit-0001` 与 `portal-0001` 已被 `adr-0005` 取代（superseded）。
+> **M13 出口（可独立演示）**：新建项目（`local_dir` 必填 + GitHub 可选）→ 校验目录/git 根/LLM 连通 → 用 mock 或真实 OpenAI 兼容 LLM 跑一个 Task（工具循环 + 沙箱 + 独立 worktree/branch + 本地 commit）。
 
-#### full-dev 工作流（S0–S10；每个阶段产物落目标项目 `docs/`，运行状态落 SQLite）
+#### 项目模型（M13 必实现）
+- `local_dir` **必填**：绝对路径、可写、全局唯一（重复 409）、**必须是 git 仓库根**（不存在/非 git 默认 `git init -b main`；是某 git 仓库子目录则拒绝）；它即**工作根目录 + git 目录 + Sub-Agent 沙箱边界**。
+- `remote_url` **可选**：GitHub HTTPS/SSH；仅设置/更新 `origin`；**不自动 pull/fetch/push**、不存 GitHub 凭据；远端非空提示人工同步。
+- 文档产物落 `<local_dir>/docs/{requirements,research,grill,adr,spec,review,reports}/`（进 git）；运行状态存平台 SQLite（不进目标仓库）；Task worktree 放 `<local_dir>/.worktrees/<taskId>` 并写入 `.git/info/exclude`。
+- LLM 配置（项目级/全局）：OpenAI 兼容 `base_url`/`api_key`/`model`/是否支持工具调用 + 连通性校验；不做 Anthropic。
+
+#### 切片（M13.0 → M13.3）
+- [x] **M13.0 ADR 与仓库治理**：`docs/adr/adr-0005-code-agent-platform.md`（Proposed → 人工 Accepted）；`supersedes: [toolkit-0001, portal-0001]` 双向替代链（旧 ADR 标 superseded）；`.uiflow-toolkit`/scope 规则更新（允许 `backend/` `frontend/` `packs/` `cli/`，仍禁业务 `features/` `api/` 业务 `specs/<f>`）；`2.6.0` 发布。
+- [ ] **M13.1 平台内核骨架**：`backend/`（Python 3.12 + FastAPI）：SQLite schema（projects、llm_profiles、requirements、tasks、task_runs、rounds、decisions、events、jobs、settings）、本地会话 token+CSRF（沿用门户安全模型）、项目 CRUD（local_dir/remote_url/git 根校验 + 自动 git init + LLM 连通性校验 + 目录唯一）、设置 API（OpenAI 兼容 base_url/api_key/model/工具调用开关；密钥本机保存、日志脱敏）、CLI 骨架 `code-agent project create/list/show/check`、`backend/tests/` 起步。
+- [ ] **M13.2 Agent Loop、工具沙箱与 Git 调度**：自实现 OpenAI 兼容工具循环（tools/tool_calls、流式、重试、取消、超时）；工具：read/write/edit（仅限 Task `files` 白名单，越界拒绝并上报 Unresolved）、glob/grep、shell 白名单（测试/构建/lint，由 Coding Plan/项目配置给出）；网络仅 LLM；git/worktree/branch/commit 由调度器执行（Sub-Agent 禁止 git）；**并行上限默认 3（可配）**；重启恢复：running → `interrupted` → 整 Task 重跑、已完成 Task 保留；Blocking Question（可从已确认 PRD 推断则写 `resolved_decisions`，否则转人工裁决卡）。
+- [ ] **M13.3 M13 最小闭环与测试**：mock LLM provider 行为测试（工具循环/取消/超时/重启恢复/并发≤3）；沙箱越界（files 外写入、路径穿越、shell 白名单外、非 LLM 网络、Sub-Agent git/人工端点）100% 拒绝；项目创建校验（local_dir 重复/子目录/非 git 自动 init、远端仅设 origin 不自动推拉、凭据不进日志）；CLI+API 冒烟。
+
+### 【v3.0 规划 / TODO】M14：full-dev 工作流 pack（S0–S10；依赖 M13）
+
+#### full-dev 工作流（S0–S10；文档落目标仓库 `docs/`，状态落 SQLite）
 | 阶段 | 执行者 | 产物 | 门禁 / 循环 |
 |------|--------|------|-------------|
 | S0 需求提出 | 人 | `docs/requirements/<id>.md` | 人工确认开始 |
 | S1 自动调研 | 调研 Sub-Agent（并行） | `docs/research/<id>.md`（事实/证据引用） | 调研覆盖度达标 |
-| S2 Grill | 编排 Agent + 人问答 | `docs/grill/<id>.md`（Q/A/Why、`resolved_decisions`） | 维度齐备或人工“直接生成” |
+| S2 Grill | 编排 Agent + 人问答（7 维度、默认 ≤5 轮、可“直接生成 PRD”） | `docs/grill/<id>.md`（Q/A/Why、`resolved_decisions`） | 维度齐备或人工“直接生成” |
 | S3 ADR 起草与批准（**核心门**） | Sub-Agent 按域拆写 **前端 UI / 后端 UI / API ADR**（+data/security） | `docs/adr/{fe-ui,be-ui,api,...}-*.md`（Proposed） | **人工 ADR Approve**：全部 `accepted` 才放行；人工可改/打回重提 |
 | S4 下一步决定 → Spec | 人确认技术选型；Agent 生成 PRD/HLD/LLD | `docs/spec/<id>.md`（关联 ADR 章节、验收标准） | 生成完成 |
-| S5 自动 Review（Spec） | **新 Sub-Agent**（不带作者上下文）输出结构化 findings | `docs/review/spec-r<round>.json` | 修复 ↔ 重新评审（≤N 轮，无 blocker；超轮升级人工） |
-| S6 人工 Spec Review | 人 | `docs/review/human-spec-r<n>.md` | 意见涉及架构/方案 → **必须从 S3 改 ADR（Proposed）→ 人工重新 Approve → 下游全部失效重跑**；仅局部 → 改 Spec → S5 |
+| S5 自动 Review（Spec） | **新 Sub-Agent**（不带作者上下文）输出结构化 findings（blocker/major/minor+证据） | `docs/review/spec-r<round>.json` | 修复 ↔ 重新评审（默认 ≤3 轮，无 blocker；超轮升级人工） |
+| S6 人工 Spec Review | 人 | `docs/review/human-spec-r<n>.md` | **归类机制**：Agent 给 `classification: adr-impacting \| spec-only` + 理由 → 人工一键确认记入 `decisions`；`adr-impacting` → 必须回 S3 新增/修订 ADR（Proposed）→ 人工重新 Accept → **下游 Spec/Build/Review/Report 全标 `stale` 并重跑**；`spec-only` → 改 Spec → 重走 S5 |
 | S7 Spec Approve | **人工 Approve** | Spec 锁定版本（version/approved_at） | 通过解锁 Build |
-| S8 Build（TDD） | 编码 Sub-Agent（并行 ≤3，每 Task 独立 branch/worktree） | `docs/coding-plan/<id>.md`（内嵌 YAML：`id/depends_on/files/acceptance`）+ 每 Task：**先失败测试（red）→ 实现（green）→ 测试全绿** | 测试全绿 + 只改 `files` 声明范围 + 调度器本地 commit（不自动推送） |
-| S9 Code Review | **每轮全新 Sub-Agent**，只报告不改代码 | `docs/review/code-r<round>.json` | 修复 → 重跑测试保持 green → 新 Sub-Agent 再审（多轮 ≤N，无 blocker；超轮升级人工） |
-| S10 开发报告 | 编排 Agent 汇总 | `docs/reports/<id>.md`（ADR/Spec 版本、Review 轮次、修复记录、Task 分支/commit、测试结果、Unresolved Issues 表） | 人工审阅/最终验收 |
+| S8 Build（TDD） | 编码 Sub-Agent（并行 ≤3，每 Task 独立 branch/worktree） | `docs/coding-plan/<id>.md`（内嵌 YAML：`id/depends_on/files/acceptance`）+ 每 Task：**先失败测试（red）→ 实现（green）→ 测试全绿** | **机读门禁**：`task_runs.red_tests`（失败输出+commit）先于实现存在、`green_tests`（测试运行器 exit 0 全量通过+commit）、测试文件未被删除/跳过；只改 `files` 声明范围；调度器本地 commit（不推送） |
+| S9 Code Review | **每轮全新 Sub-Agent**（独立会话 id，不带作者上下文），只报告不改代码 | `docs/review/code-r<round>.json` | 修复 → 重跑测试保持 green → 新 Sub-Agent 再审（默认 ≤3 轮，无 blocker；超轮升级人工） |
+| S10 开发报告 | 编排 Agent 汇总 | `docs/reports/<id>.md`（ADR/Spec 版本、Review 轮次、修复记录、Task 分支/commit、测试结果、Unresolved Issues 表） | 人工审阅/最终验收（人工 gate） |
 
-**不变式**：① 人工门禁（ADR Approve / Spec Approve / 最终验收）不可被 Agent 替代；② ADR 是源头，任何影响决策的人工意见必须回到 ADR 重走，下游产物/Commit 标记 stale 并重跑；③ Review 每轮新 Sub-Agent、结构化 findings、只报告；④ TDD 完成条件 = 先有失败 case 且最终全部通过；⑤ 多轮上限可配（默认 3/5 等），超轮升级人工裁决；⑥ 全程事件/轮次/模型/耗时入 SQLite + `docs/reports/`，`interrupted` Task 重启整 Task 重跑；⑦ git 仅调度器执行，推送仅手动。
+**不变式**：① 人工门禁（ADR Approve / Spec Approve / 最终验收）不可被 Agent 替代；② ADR 是源头，影响决策的人工意见必须回 ADR 重走，下游标记 stale 重跑；③ Review 每轮新 Sub-Agent、结构化 findings、只报告；④ TDD 完成条件 = 先有失败 case 且最终全部通过（机读证据）；⑤ 多轮上限可配、超轮升级人工；⑥ 全程事件/轮次/模型/耗时入 SQLite + `docs/reports/`，`interrupted` Task 重启整 Task 重跑；⑦ git 仅调度器执行，推送仅手动。
 
-#### 项目模型（新建项目必填本地目录 + 可选 GitHub 地址）
-- `local_dir` **必填**：绝对路径，目录可写、全局唯一（重复 409）、**必须是 git 仓库根**（不存在/非 git → 默认 `git init -b main`；若是某 git 仓库子目录则拒绝）；它是**工作根目录 + git 目录 + Sub-Agent 沙箱边界**。
-- `remote_url` **可选**：GitHub HTTPS/SSH；仅 `git remote add/set-url origin`，**不自动 pull/fetch/push**；不存 GitHub 凭据（用本机 git 凭据/手动推送）；远端非空时界面提示人工同步。
-- 目录内文档产物：`<local_dir>/docs/{requirements,research,grill,adr,spec,review,reports}/`（进 git）；平台运行状态存 SQLite（不进目标仓库）；Task worktree 放 `<local_dir>/.worktrees/<taskId>` 并写入 `.git/info/exclude`。
-- LLM 配置：项目级或全局设置（OpenAI 兼容 `base_url`/`api_key`/`model`/工具调用开关，连通性校验；不存 Anthropic）。
+#### 切片（M14.1 → M14.3）
+- [ ] **M14.1 调研 / Grill / ADR 分域 + 人工 ADR Approve**：S1 调研 Sub-Agent；S2 GrillMe（维度状态、轮次上限、直接生成 PRD、`resolved_decisions`）；S3 ADR 分域模板（前端 UI / 后端 UI / API + data/security）与 **人工 ADR Approve 门禁**（confirm + token + CSRF + 人工姓名 + Agent 名黑名单；Proposed → Accepted；被拒/打回重提）。
+- [ ] **M14.2 Spec + 自动 Review 循环 + 人工 Review 归类 + 失效传播 + 人工 Spec Approve**：S4 下一步决定 + Spec 生成；S5 自动 Review 结构化 findings ↔ 修复循环（默认 ≤3 轮）；S6 归类机制（Agent 建议 classification+理由 → 人工确认写 decisions；adr-impacting 回 S3 → 人工重新 Accept → 下游产物/任务标记 stale 并重跑；spec-only → 改 Spec 重走）；S7 人工 Spec Approve（version/approved_at 锁定）。
+- [ ] **M14.3 TDD Build + 全新 Sub-Agent Code Review + 开发报告 + 人工验收**：Coding Plan YAML 解析（`id/depends_on/files/acceptance`）→ 依赖图调度；S8 TDD（`task_runs.red_tests/green_tests` 机读证据、测试运行器门禁、files 白名单、worktree/branch/commit）；S9 每轮全新 Sub-Agent Review（独立会话）↔ 修复（修后必测绿）循环；S10 `docs/reports/` 报告（含 Unresolved Issues 表）+ 人工最终验收；测试（归类/失效传播/TDD 门禁/会话隔离/报告）。
 
-#### 细化切片（M13.0 → M13.8）
-- [ ] **M13.0 ADR 与仓库治理**：新增 ADR（Proposed → 人工 Accepted）：`docs/adr/adr-0005-code-agent-platform.md`（平台/包分层、技术栈选项 A/B/C、full-dev 流程、ADR 回退、TDD、Sub-Agent 安全、项目模型）；确认三个默认（仓库内演进 / Python+React+SQLite / M12 后端作 pack 基础）；更新 `.uiflow-toolkit` scope 白名单允许 `backend/`、`frontend/`、`packs/`、`cli/`（仍禁业务 `features/`、`api/`、业务 `specs/<f>`）；现有 98 测试继续绿。
-- [ ] **M13.1 平台内核骨架**：`backend/`（Python 3.12 + FastAPI）：SQLite schema（projects、llm_profiles、requirements、tasks、task_runs、rounds、decisions、events、jobs、settings）、本地会话 token+CSRF（沿用门户安全模型）、项目 CRUD（local_dir/remote_url/git 根校验 + 自动 git init + LLM 连通性检查）、设置页 API（OpenAI 兼容 base_url/api_key/model/工具调用开关、密钥本机保存与日志脱敏）、CLI 骨架 `code-agent project create/list/show/check`。
-- [ ] **M13.2 Workflow Engine 与 Packs**：通用 Stage/Gate 状态机（阶段、门禁 human-only、失效传播 invalidate 下游、轮次上限、blocking question、resolved_decisions）；Workflow Pack 加载器（YAML/JSON 定义阶段/产物/prompt/门禁/上限）；`packs/ui-flow` 适配现有 6 Skill + `gate.json` 兼容层 + M10/M12 门户能力；`packs/full-dev` 定义 S0–S10 阶段与模板（requirements/research/grill/adr/spec/coding-plan/review/report）。
-- [ ] **M13.3 Agent Loop、工具沙箱与 Git**：自实现 OpenAI 兼容工具循环（tools/tool_calls、流式、重试、取消、超时）；工具：read/write/edit（仅限 Task `files` 白名单，越界拒绝并上报）、glob/grep、shell 命令白名单（测试/构建/lint，由 Coding Plan/项目配置给出）；网络仅 LLM；git/worktree/branch/commit 由调度器执行（Sub-Agent 禁止 git）；并行上限 3（可配）；重启恢复（running → `interrupted` → 整 Task 重跑，已完成 Task 保留）；Blocking Question（可从 PRD 推断写 `resolved_decisions`，否则转人工裁决卡）。
-- [ ] **M13.4 full-dev 流程实现**：S1 调研 Sub-Agent；S2 GrillMe（维度/轮次上限/“直接生成 PRD”）；S3 ADR 分域（前端 UI / 后端 UI / API + data/security）模板与**人工 ADR Approve 门禁**（沿用人工 confirm/token/CSRF/Agent 名黑名单）；S4 下一步决定 + Spec 生成（PRD/HLD/LLD）；S5 自动 Review 循环（结构化 findings、修复、≤N 轮）；S6 人工 Review + 意见归类（架构类 → 强制回 S3 ADR → 人工重新 Approve → 下游失效；局部 → 改 Spec）→ S7 人工 Approve；S8 TDD Build（Coding Plan YAML 依赖图解析、失败 case 先行、red→green、测试运行器结果入 gate）；S9 全新 Sub-Agent Code Review 多轮循环（修后测绿）；S10 开发报告（docs/reports/，含 Unresolved Issues 表）与最终人工验收。
-- [ ] **M13.5 Web UI（React + Vite）与 CLI 对等**：Web 页面：Projects（新建项目：本地目录必填 + GitHub 可选 + LLM 校验）、Project 工作台（需求输入 / Grill 问答 / PRD）、Design（HLD/LLD/ADR 列表与人工 Approve/Blocking 裁决）、Task 看板（状态/依赖/Review 轮次/残留问题）、运行日志（SSE：Sub-Agent 调用/状态变化/AI 对话）、Settings；保留/升级 M12 的流程图 + 点击节点侧边栏（操作历史 / AI 对话历史 / 产物契约）；ui-flow pack 审阅台作为其中领域视图（保留 approve/reject/waiver/ADR accept/文档编辑/previews 上传/integrate）；CLI 与 Web 对等：`code-agent project|requirement|grill|adr|spec|plan|run|review|report|status|serve|settings`；保留现有 `ui-flow init/gate/verify-platforms/serve/platforms` 子命令路由到 ui-flow pack。
-- [ ] **M13.6 测试、安全与发布**：mock LLM provider 行为测试（工具循环/取消/超时/重启恢复/并发 ≤3）；沙箱测试（files 越界写拒绝、路径穿越拒绝、shell 白名单拒绝、网络非 LLM 拒绝、Sub-Agent 不能 git/不能人工审批、token 不进子进程）；ADR 回退与失效传播测试（人工意见 → ADR 变更 → 下游 stale 重跑）；TDD 门禁测试（无失败 case / 测试不绿不得进 review）；Review 多轮与“全新 Sub-Agent”会话隔离测试；git worktree/commit/手动推送/报告测试（含 Unresolved Issues）；Chrome CDP E2E 覆盖项目创建→需求→Grill→ADR approve→Spec→自动 review→人工意见回 ADR→approve→build→review→report 全链路 + 流程图/侧边栏；发布 `v3.0.0`、CHANGELOG/README/docs（platforms spec 迁移说明、旧 ui-flow 兼容说明）。
+### 【v3.0 规划 / TODO】M15：Web（React+Vite）+ CLI 对等 + packs 合并 + 发布 v3.0.0
 
+- [ ] **M15.1 Web 前端（含 M12.4–M12.6 并入）**：React + Vite 页面 —— Projects（新建项目：local_dir 必填 + GitHub 可选 + LLM 校验）、Project 工作台（需求输入/Grill 问答/PRD）、Design（HLD/LLD/ADR 列表与人工 Approve/Blocking 裁决）、Task 看板（状态/依赖/Review 轮次/残留问题）、运行日志（SSE：Sub-Agent 调用/状态变化/AI 对话）、Settings；**沿用/升级 M12 的流程图 + 点击节点侧边栏（操作历史 / AI 对话历史 / 产物契约）**；**ui-flow pack 审阅台**（保留 approve/reject/waiver/ADR accept/文档编辑/previews 上传/jobs/integrate，M12 前端原计划并入此处）。
+- [ ] **M15.2 CLI 对等与旧 CLI 兼容**：`code-agent project|requirement|grill|adr|spec|plan|run|review|report|status|serve|settings` 与 Web 能力对等；既有 `ui-flow init/gate/verify-platforms/serve/platforms` 子命令保留并路由到 ui-flow pack。
+- [ ] **M15.3 E2E、安全与发布 v3.0.0**：Chrome CDP E2E 覆盖「新建项目（local_dir+GitHub 可选）→ 需求 → 调研 → Grill → ADR 分域 + 人工 ADR Approve → Spec → 自动 Review ↔ 修复 → 人工意见回 ADR（失效传播）→ 人工 Approve → TDD Build → 全新 Sub-Agent Code Review ↔ 修复 → 开发报告 → 人工验收」+ 流程图/侧边栏 + ui-flow pack 审阅台；安全测试（沙箱越界/shell 白名单/token 隔离/Agent 不能人工审批）；发布 `3.0.0`、CHANGELOG/README/docs（参考 spec 对照 + 旧 ui-flow 兼容说明 + 迁移指南）。
 ---
 
 ## 3. 验收标准（Skill/工作流级）
@@ -232,6 +243,7 @@
 23. 【v3.0】**端到端 full-dev 流程**：需求 → 自动调研 → Grill → ADR（分前端 UI / 后端 UI / API，全部 Proposed）→ **人工 ADR Approve** → 下一步决定 → Spec → 自动 Review（Sub-Agent）↔ 修复（多轮≤N 收敛）→ 人工 Review（意见涉及架构必须回 ADR 重走，人工重新 Approve，下游产物/commit 标记 stale 重跑）→ **人工 Approve Spec** → Build（TDD：先失败 case → 代码 → 全部测试绿）→ Code Review（每轮全新 Sub-Agent）↔ 修复（多轮，修后测试保持绿）→ 开发报告（`docs/reports/` 含 commit 列表、Review 轮次、测试结果、Unresolved Issues 表）→ 人工验收。
 24. 【v3.0】**人工与 Agent 边界**：ADR Approve、Spec Approve、最终验收仅人工（confirm + 会话 token+CSRF + 人工姓名，Agent 名黑名单）；Agent 无法获取 token；Sub-Agent 只报告不直接改评审对象；git 仅调度器执行（推送手动）；工具越界（files 外写入、shell 白名单外、非 LLM 网络）被拒绝并上报；并行上限 3；重启后运行中 Task 整 Task 重跑，已完成 Task 保留。
 25. 【v3.0】**ui-flow 降级为 pack**：现有 ui-flow 6 Skill / gate 状态机 / 契约 / ADR / tokens / capture / M10/M12 门户能力作为 `ui-flow pack` 在平台内与独立 CLI 两种方式可用，旧 98 测试继续通过；平台通用 full-dev pack 与之共用 Workflow Engine/Packs 机制。
+26. 【v3.0】**可测断言（M13/M14 出口）**：① `local_dir` 校验：重复 409、git 子目录拒绝、非 git 自动 `git init -b main`、远端仅设 `origin` 且不自动 pull/push；② 并行上限默认 3 且可配；③ Spec/Code 自动 Review 默认 ≤3 轮，超轮升级人工；④ 重启后 running → `interrupted` 100% 重跑、已完成 Task 0 丢失；⑤ Sub-Agent 越界写入 / shell 白名单外 / 非 LLM 网络 / git 操作 100% 拒绝并记 Unresolved；⑥ S6 归类：`adr-impacting` 100% 触发 ADR 重开与下游 stale 重跑、`spec-only` 不重开 ADR；⑦ TDD 门禁：无 `red_tests` 记录或 `green_tests` 非全绿 100% 拒绝进入 Code Review；⑧ Review 每轮 Sub-Agent 会话 id 互不相同；⑨ 开发报告必含 Unresolved Issues 表。
 21. 【v2.6】**流程图与历史侧边栏**：Feature 工作台显示节点流程图并实时反映当前流转状态（含打回/重跑回环）；点击任意节点弹出侧边栏，可在 Tab 间查看该节点「操作历史」（含 at/操作者/人工或 Agent/来源/动作/结果，覆盖 gate.history/approvals/rejections/waiver/ADR/Job 事件）与「AI 对话历史」（prompt、Agent 输出、退出码/耗时）；数据来自 `gate.json` 权威记录与 `runs/<node>/<jobId>.json`（脱敏、不泄漏 token）；刷新/审批/Job 结束后状态与历史即时更新。
 17. 【v2.2/v2.4】**工作流遵循 ADR**：每个功能 `ready` 前存在 `docs/adr/<feature>-NNNN-*.md`（前缀=feature 名）、`approve`/`integrate` 前该功能全部 ADR 为 `accepted`；Accepted 仅人工 `check-adr --accept` 可设置（Agent 名/非 TTY 被拒）；`ui-flow-check` 的 `adr` 步骤按 state 强制；`init` 为业务仓库安装 `docs/adr/` 脚手架。
 16. 【v2.2】**ADR 校验有效**：`adr` 检查步骤 100% 拦截：编号不连续/重复、缺必填字段、候选方案 <2、索引不一致、`superseded` 断链、受保护路径变更无 ADR 且无 `adr-not-needed` 标签；`accepted` 不可由 Agent 自动设置。
@@ -275,9 +287,9 @@
 
 ## 4.1 评估记录
 
-- [2026-12-29 PLAN 与 ADR 评估](reviews/2026-12-29-plan-adr-review.md)：发现 P0 —— M12 后端提交 `8d65fcf` 缺 `portal-0002` ADR、M13 三个默认决策未拍板、CI 对 main 缺 ADR/边界兜底；P1 —— M13 过大、M12 悬置、S6 归类与 TDD 机读证据未定义、ADR 替代链缺失；处理顺序：补 ADR + CI 兜底 → 拍板 → 重排 M13/M14/M15 → M13.0。
+- [2026-12-29 PLAN 与 ADR 评估](reviews/2026-12-29-plan-adr-review.md)：**P0/P1 已全部处理（见报告 §6 处理结果）** —— `portal-0002` 补记 + accept、`adr-0005` accepted（拍板仓库/技术栈/M12 前端归属，supersedes toolkit-0001/portal-0001）、CI push 兜底、PLAN M13/M14/M15 重排、S6 归类与 TDD 机读证据、验收 #26、2.6.0 发布；M13.0 完成，下一步 M13.1；P2-1/P2-3 延后。原始发现 P0 —— M12 后端提交 `8d65fcf` 缺 `portal-0002` ADR、M13 三个默认决策未拍板、CI 对 main 缺 ADR/边界兜底；P1 —— M13 过大、M12 悬置、S6 归类与 TDD 机读证据未定义、ADR 替代链缺失；处理顺序：补 ADR + CI 兜底 → 拍板 → 重排 M13/M14/M15 → M13.0。
 
-## 5. 实施进度（M1–M11 已交付；M12 后端已交付/前端待续；M13 规划中）
+## 5. 实施进度（M1–M11 已交付；M12 后端已交付 2.6.0（前端并入 M15.1）；M13.0 已完成；M13–M15 待开发）
 
 已完成（本次）：
 - [x] `docs/PLAN.md`（本文件）
@@ -315,19 +327,22 @@
 - [x] M12 后端：`scripts/lib/jobs.mjs` + `scripts/lib/portal-data.mjs` + server 新 API（jobs/SSE/flow/history/conversations/docs/previews/adr-accept/integrate）；`tests/jobs.test.mjs` 7 例、`tests/server-console.test.mjs` 9 例通过
 - [ ] M12 Job 执行器：`scripts/lib/jobs.mjs`（allowlist / 队列 / 超时取消 / SSE 日志 / Agent adapter / 子进程剥离 token）
 - [ ] M12 server API：`POST /api/features` · `GET /api/features/:f/phase` · `PUT /api/features/:f/docs/:doc` · `POST /api/features/:f/jobs` · `GET /api/jobs/:id` + `/stream` · `POST /api/jobs/:id/cancel` · `POST /api/features/:f/previews` · `POST /api/features/:f/adr/accept` · `POST /api/features/:f/integrate`
-- [ ] M12 前端工作台（待做；或并入 M13 React 前端）：阶段流程**图**（实时流转状态/回环）+ 点击节点**侧边栏**（操作历史 / AI 对话历史 / 产物快照）+ 文档编辑/契约提示 + Skill 运行与流式日志 + 截图上传/run/ready + 审批/ADR 区 + API 区 + 任务历史
+- [ ] M12 前端工作台（**并入 M15.1**）：阶段流程**图**（实时流转状态/回环）+ 点击节点**侧边栏**（操作历史 / AI 对话历史 / 产物快照）+ 文档编辑/契约提示 + Skill 运行与流式日志 + 截图上传/run/ready + 审批/ADR 区 + API 区 + 任务历史
 - [ ] M12 会话与历史持久化：`specs/<feature>/runs/<node>/<jobId>.json`（脱敏）+ `/api/features/:f/flow` + `/history` + `/conversations`
-- [ ] M12 测试与文档（后端测试已完成，E2E/文档待续）：`tests/jobs.test.mjs`、`tests/server-console.test.mjs`、E2E 全链路扩展（流程图状态 + 节点侧边栏 + 操作历史 + AI 对话历史 + Job 隔离）；`docs/server.md`/README/getting-started/troubleshooting/CHANGELOG 2.6.0
+- [ ] M12 测试与文档（后端测试已完成；E2E 并入 M15.3，server.md/CHANGELOG 2.6.0 已补）：`tests/jobs.test.mjs`、`tests/server-console.test.mjs`、E2E 全链路扩展（流程图状态 + 节点侧边栏 + 操作历史 + AI 对话历史 + Job 隔离）；`docs/server.md`/README/getting-started/troubleshooting/CHANGELOG 2.6.0
 
-### 待开发（v3.0 M13：Code Agent Platform —— Web + CLI；ui-flow 变为 pack）
+### 待开发（v3.0：M13 内核 / M14 full-dev / M15 Web+CLI+发布）
 
-- [ ] M13.0 ADR `adr-0005-code-agent-platform.md`（Proposed → 人工 Accepted）+ 确认默认（仓库内演进 / Python FastAPI + React/Vite + SQLite / Node scripts 保留为 ui-flow pack runtime）；更新 `.uiflow-toolkit` scope 白名单
-- [ ] M13.1 平台内核（Python FastAPI + SQLite schema + 本地 token/CSRF + 项目 CRUD/本地目录+可选 GitHub 校验/git init + 设置/LLM 连通性 + CLI 骨架）
-- [ ] M13.2 Workflow Engine + Packs（通用 Stage/Gate/失效传播/轮次；ui-flow pack 兼容层；full-dev pack）
-- [ ] M13.3 Agent Loop + 工具沙箱（files 白名单/glob/grep/shell 白名单/仅 LLM 网络）+ Git 调度器（worktree/branch/commit/手动推送）+ 并行 3 + 重启恢复 + Blocking Question
-- [ ] M13.4 full-dev 流程实现：调研 / Grill / **ADR 分域 + 人工 ADR Approve** / 下一步决定 + Spec / 自动 Review 循环 / 人工 Review（意见回 ADR 重开）/ 人工 Spec Approve / TDD Build（失败 case→代码→全绿）/ 全新 Sub-Agent Code Review 循环 / 开发报告 + 人工验收
-- [ ] M13.5 Web（React+Vite：Projects/工作台/Design/Task 看板/日志/设置 + 流程图与侧边栏）与 CLI 对等；保留 `ui-flow` 子命令路由到 pack
-- [ ] M13.6 测试/安全/发布：mock LLM 行为、沙箱越界、ADR 回退失效传播、TDD 门禁、全新 Sub-Agent 会话隔离、git/报告、Chrome E2E 全链路、v3.0.0 文档发布
+- [x] M13.0 ADR `adr-0005-code-agent-platform.md`（accepted；supersedes toolkit-0001 & portal-0001）；拍板：仓库内演进 / 技术栈 A（Python FastAPI + React/Vite + SQLite；Node scripts 保留为 ui-flow pack runtime）/ M12 前端并入 M15.1；`.uiflow-toolkit` 规则与 2.6.0 发布
+- [ ] M13.1 平台内核骨架（backend FastAPI + SQLite schema + 本地 token/CSRF + 项目 CRUD：local_dir 必填/remote 可选/git init/LLM 连通性 + 设置 + CLI 骨架 + tests）
+- [ ] M13.2 Agent Loop + 工具沙箱（read/write/edit 仅 files 范围、glob/grep、shell 白名单、仅 LLM 网络）+ Git 调度（worktree/branch/commit/不自动推送）+ 并行默认 3 + 重启恢复 + Blocking Question
+- [ ] M13.3 最小闭环（新建项目 → LLM 连通 → 跑一个 Task）+ mock LLM/沙箱/项目校验测试
+- [ ] M14.1 调研 / Grill（7 维度、≤5 轮）/ ADR 分域（前端 UI·后端 UI·API）+ 人工 ADR Approve
+- [ ] M14.2 Spec + 自动 Review 循环（≤3 轮）+ 人工 Review 归类（Agent 建议 classification+理由，人工确认；adr-impacting 回 ADR 重开 + 下游 stale 重跑）+ 人工 Spec Approve
+- [ ] M14.3 TDD Build（Coding Plan YAML 依赖图；task_runs.red_tests/green_tests 机读门禁）+ 全新 Sub-Agent Code Review 多轮循环 + docs/reports 开发报告（Unresolved Issues 表）+ 人工验收 + 测试
+- [ ] M15.1 Web 前端（React+Vite 六页面 + 流程图/侧边栏 + ui-flow pack 审阅台，M12.4–M12.6 并入）
+- [ ] M15.2 CLI 对等 + 既有 ui-flow 子命令路由到 pack
+- [ ] M15.3 Chrome E2E 全链路 + 安全回归 + 文档 + 发布 v3.0.0
 
 ## 5.1 后续可选（需环境，已工具化）
 

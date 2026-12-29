@@ -12,6 +12,16 @@
 
 ---
 
+## 2.6.0 — 2026-12-29（M12 后端交付 + 治理补齐）
+
+- **M12 完整操作台后端**（`portal-0002` ADR 补记 + 人工 Accepted）：
+  - `scripts/lib/jobs.mjs`：受控 Job 执行器 —— action allowlist（6 个枚举 skill + `ready`/`previews-check`/`capture-run`/`adr-sync-index`/`integrate`）、每 feature 串行队列、超时/取消、事件订阅（SSE）、Agent adapter（`agentRunner` 或探测 claude/codex/pi）、`{prompt}` 模板、env 白名单（剥离会话 token）、`runs/<node>/<jobId>.json` 持久化与深拷贝脱敏；`tests/jobs.test.mjs` 7 例。
+  - `scripts/lib/portal-data.mjs`：`buildFlow`（节点 done/current/blocked/pending、回环、nextActions、adrs）、`collectHistory`（gate.history/approvals/rejections/waiver/ADR/jobs 归并）、`loadConversations`。
+  - `scripts/server.mjs` 新端点：`GET /api/skills`、`POST /api/features`、`GET /api/features/:f/flow|history|conversations|jobs`、`PUT /api/features/:f/docs/:doc`（lint/契约校验返回）、`POST /api/features/:f/previews`（PNG base64/大小/路径校验）、`POST /api/features/:f/adr/accept`（人工 confirm）、`POST /api/features/:f/integrate`、`POST /api/features/:f/jobs`、`GET /api/jobs/:id`、`GET /api/jobs/:id/stream`（SSE）、`POST /api/jobs/:id/cancel`；`tests/server-console.test.mjs` 9 例。
+  - 修复底层 bug：多个 CLI 的 `isMain` 在符号链接路径（macOS `/var`、`/tmp`）下失效 → 统一 `isMainModule` realpath 比较（`scripts/lib/paths.mjs`）。
+- **治理补齐**：`docs/adr/portal-0002-full-operation-console.md`（回填 M12 决策，Proposed → 人工 accept）；CI 新增 **push 到 main 的边界/ADR 覆盖兜底**（`--base event.before`，缺失回退 `HEAD~1`）。
+- **M12 前端/E2E/文档** 并入 v3.0 平台阶段 M15.1（见 PLAN M13/M14/M15 重排）。
+
 ## 2.5.3 — 2025-01（门户 approve 后的下一步指引 + 记录展示）
 
 - `web/app.js`：`ui_approved` / `api_integrated` 状态显示下一步 banner（API 阶段已解锁 → 由 Agent 运行 api-integrator 后 `gate.mjs integrate`；可 Reject 返工 / 人工 `reintegrate`），并展示审批记录与打回记录表；已审批后 approve 区提示「已审批（variant …）；仅 ui_ready 可再次 approve」。

@@ -1,10 +1,11 @@
 ---
 adr: "toolkit-0001"
 title: "工具包仓库边界（方式 B）与 ADR 制度"
-status: accepted
+status: superseded
 date: 2025-01-03
 deciders: [vince6799]
 related: [M5, v1.1, M11]
+superseded_by: ["adr-0005"]
 retrospective: true
 ---
 

@@ -74,6 +74,26 @@ node scripts/server.mjs            # 等价（已克隆工具包时）
 | 409 | 状态冲突（`ILLEGAL_TRANSITION`，如并发/重复 approve），刷新后重试 |
 | 415 | 预览文件非图片 |
 
+## M12 扩展 API（完整操作台后端）
+
+> 实现细节与决策见 `docs/adr/portal-0002-full-operation-console.md`。所有端点沿用 token + CSRF + 同源校验；人工动作（`adr/accept`、`approve`、`reject`）必须带 `confirm: "human-reviewed"` 与人工姓名；Job 执行器子进程不继承会话 token。
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | `/api/skills` | 6 个 allowlist Skill（name/summary/order） |
+| POST | `/api/features` | `{feature, platforms}` → `gate init` + brief 平台写入（slug/平台启用/重复校验） |
+| GET | `/api/features/:f/flow` | 节点流程图数据（nodes/edges/loops/adrs/nextActions/activeJobs） |
+| GET | `/api/features/:f/history?node=` | 节点操作历史（gate.history/approvals/rejections/waiver/ADR/Job 归并） |
+| GET | `/api/features/:f/conversations?node=` | AI 对话历史（读取 `runs/<node>/*.json`，脱敏） |
+| PUT | `/api/features/:f/docs/:doc` | 写 `brief.md`/`design-direction.md`/`audit-report.json`/`checklist.md`，返回 lint/契约校验 |
+| POST | `/api/features/:f/jobs` | `{action:"skill", skill, input}` 或 `{action:"ready"/"previews-check"/"capture-run"/"adr-sync-index"/"integrate", platform?}` → `202 {job}` |
+| GET / POST | `/api/features/:f/jobs` / `/api/jobs/:id` / `/api/jobs/:id/stream`（SSE）/ `/api/jobs/:id/cancel` | Job 列表 / 单查 / SSE 流 / 取消 |
+| POST | `/api/features/:f/previews` | `{platform, variant, state, data_base64}`（仅 PNG、≤5MB、服务端构造路径） |
+| POST | `/api/features/:f/adr/accept` | `{id, by, confirm}` 人工 accept（复用 `acceptAdr`） |
+| POST | `/api/features/:f/integrate` | `{integration}`：写 `api-integration.json` 并复跑 `gate integrate`（仅 `ui_approved`） |
+
+Job 允许的 action 为 allowlist；未知 action / 未枚举 skill / 越界路径 / 非 PNG 上传均被拒绝。Job 记录持久化在 `specs/<feature>/runs/<node>/<jobId>.json`（含 prompt/messages/stdout/stderr/exitCode/status/actor/source），写入与返回前脱敏。
+
 ## 与 CLI 等价
 
 `ui-flow serve` 与 `ui-flow-gate approve|reject` 共用 `scripts/lib/approve.mjs`（内部调用同一个 `scripts/lib/state-machine.mjs`）：

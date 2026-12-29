@@ -95,3 +95,22 @@ ADR 回填内容与实现一致性抽查：`portal-0001` 仅监听 127.0.0.1 ✅
 - 未对 `packs/generic-dev`（full-dev）与参考 spec 的逐条差异做对照表（留待 M13.0 ADR）。
 - 未评估 Python/React 依赖供应链与离线安装可行性（留待技术栈拍板后）。
 - 未运行 Chrome E2E 以外的浏览器兼容性测试。
+
+---
+
+## 6. 处理结果（2026-12-29，按 §4 执行）
+
+| 项 | 状态 | 处理 |
+|----|------|------|
+| P0-1 M12 后端无 ADR | ✅ | 补 `docs/adr/portal-0002-full-operation-console.md`（Proposed → 人工 accept，deciders vince6799）；同步索引 |
+| P0-2 M13 三个默认决策未拍板 | ✅ | 写入 `docs/adr/adr-0005-code-agent-platform.md`（accepted）：① 仓库内 `ui-flow` 演进为平台+packs；② 技术栈 A（Python 3.12 FastAPI + React/Vite + SQLite 平台内核；Node scripts 保留为 ui-flow pack runtime）；③ M12 前端并入 M15.1 |
+| P0-3 CI main 分支无 ADR/边界兜底 | ✅ | `ui-gatekeeper.yml` 新增 `Boundaries & ADR gate (push to main)`：`--base event.before`（缺失/全零回退 `HEAD~1`），`ui-flow-check --skip brief,gate,imports,tiers --base` |
+| P1-1 M13 过大无出口 | ✅ | PLAN 重排为 **M13（内核/项目/LLM/沙箱，出口可独立演示）· M14（full-dev S0–S10，拆分 M14.1–M14.3）· M15（Web/CLI/packs 合并/发布 v3.0.0，M15.1–M15.3）** |
+| P1-2 M12 悬置 | ✅ | M12 后端随 `2.6.0` 发布（CHANGELOG 2.6.0、docs/server.md M12 API、版本 bump）；M12.4–M12.6 明确并入 M15.1/M15.3 |
+| P1-3 S6 归类 / TDD 证据未定义 | ✅ | 写入 PLAN M14 与 `adr-0005`：S6 Agent 建议 `classification: adr-impacting \| spec-only` + 理由 → 人工确认写 `decisions`；`adr-impacting` 回 ADR 重开 + 下游 `stale` 重跑；TDD 机读证据 `task_runs.red_tests`（失败输出+commit，先于实现）与 `green_tests`（exit 0 全量+commit），无 red 或 green 非全绿拒绝进 Code Review |
+| P1-4 ADR 替代链缺失 | ✅ | `adr-0005` `supersedes: [toolkit-0001, portal-0001]`；旧 ADR 标 `superseded` + `superseded_by: ["adr-0005"]`（双向校验通过）；`portal-0002` 保持 accepted |
+| P2-2 验收标准偏叙述 | ✅ | PLAN 验收标准新增 **#26**：9 项可测断言（local_dir 校验 / 并行默认 3 / Review ≤3 轮 / running→interrupted 重跑 / 沙箱越界 100% 拒绝 / S6 归类分流 / TDD 门禁 / Review 会话 id 互异 / 报告含 Unresolved 表） |
+| P2-1 PLAN 拆分历史/规划 | ⏸ 延后 | 待 M15 文档阶段处理 |
+| P2-3 ADR 模板细化 | ⏸ 延后 | 待后续 ADR 模板修订 |
+
+**遗留/待确认**：无 P0/P1 遗留；M13.0 已完成（ADR + 治理），下一步 **M13.1 平台内核骨架**（Python FastAPI + SQLite schema + 项目 CRUD/local_dir 校验 + 设置/LLM 连通性 + CLI 骨架）。

@@ -6,6 +6,12 @@
 - 拍板：仓库内 `ui-flow` 演进为「平台 + Workflow Packs」；技术栈 A（Python 3.12 + FastAPI + React/Vite + SQLite 平台内核；Node `scripts/` 保留为 `ui-flow pack` runtime）；M12 前端并入 M15.1。
 - `adr-0005` `supersedes: [toolkit-0001, portal-0001]`（旧 ADR superseded，双向校验通过）；`portal-0002` 补记 M12（accepted）；PLAN 重排为 M13/M14/M15，补 S6 归类机制与 TDD 机读证据、验收 #26；CI 新增 push-to-main 边界/ADR 兜底；发布 2.6.0（M12 后端）。
 
+### M14.2 full-dev S4–S7：Spec / 自动 Review↔修复 / 人工 Review 归类 / 人工 Spec Approve（`backend/`）
+- `full_dev.py`：`confirm_next_decision`（人工，decisions.next_decision）、`generate_spec`（PRD/HLD/LLD Markdown → `docs/spec/<rid>.md`，version 递增、`stale=0`、要求 next_decision）、`auto_review_spec`（结构化 findings JSON → `docs/review/spec-r<N>.json`；≤3 轮，无 blocker → human_spec_review，有 blocker → spec_fix_required，第 3 轮仍 blocker → auto_review_escalated；非法 findings → 502）、`fix_spec`（版本递增、回 auto_review_spec）、`request_human_spec_review`（Agent 归类建议 adr-impacting/spec-only + 理由 → `docs/review/human-spec-r<N>.md`）、`confirm_human_spec_review`（**人工确认**；spec-only → LLM 修订 Spec 重走；adr-impacting → ADR 重开 Proposed（DB+文件）、清空 adr/spec 审批时间、`stale=1`、`downstream.stale` 事件）、`approve_spec`（仅人工，stale 拒绝，锁定 spec_approved_at/version）、`get_spec`。
+- `db.py`：`decisions.requirement_id` 列+迁移。
+- API：`GET /api/requirements/:id/spec`、`POST .../spec/next-decision|generate|auto-review|fix|human-review|human-review/confirm|approve`。
+- 测试 `backend/tests/test_m14_2.py` 3 例（全链路 + spec-only 修订 + 审批；adr-impacting 回 ADR 重开与 stale 重跑；3 轮升级 + 非法 findings）；后端合计 21 passed。
+
 ### M14.1 full-dev S0–S3：需求/自动调研/GrillMe/ADR 分域 + 人工 ADR Approve（`backend/`）
 - 新表/迁移：`requirements` 增加 `content/stage/research_path/grill_rounds/grill_complete/grill_dimensions/adr_approved_at/spec_*` 等列；`rounds` 增加 `payload`；新表 `adrs`（`pk/adr_id/domain/requirement_id/title/path/status/deciders/created_at/accepted_at`，`UNIQUE(project_id, adr_id)`）。
 - `full_dev.py`：`create_requirement`（S0 + 自动 S1 调研，失败可重试）、`research_requirement`、`get_grill`/`next_grill_questions`/`answer_grill`/`finish_grill`（7 维度、≤5 轮、`GRILL_ROUNDS_EXCEEDED`/`GRILL_INCOMPLETE`、`skip=true` 直接生成）、`draft_adrs`（fe-ui/be-ui/api 三域 Proposed，候选≥2 被拒需 reason，幂等）、`list_adrs`（missing/pending/all_accepted）、`accept_adr`（confirm + 人工姓名 + Agent 名黑名单；全部 accepted 才 `adr_approved_at` + stage=adr_approved）。

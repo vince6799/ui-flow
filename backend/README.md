@@ -114,3 +114,20 @@ API（token+CSRF）：
 | POST | `/api/requirements/{rid}/adrs/{adr_id}/accept` | **人工 ADR Approve**：`{by, confirm:"human-reviewed"}`（Agent 名黑名单拒绝）；文件 frontmatter 置 accepted/deciders；全部 3 域 accepted 才 `all_accepted=true`、stage=adr_approved 并记录 `adr_approved_at` |
 
 未全部域 accepted 时阶段保持 `adr_review`，不放行下一步。测试：`backend/tests/test_m14_1.py` 3 例（S0→S3 全链路/5 轮上限+skip 直接生成+错误输入/手动调研与重试）；后端合计 18 passed。
+
+## M14.2 新增：full-dev S4–S7（下一步决定/Spec/自动 Review↔修复/人工 Review 归类/人工 Approve）
+
+阶段流转：`adr_approved → auto_review_spec → spec_fix_required ⇄ auto_review_spec → human_spec_review → human_spec_classify_pending → (auto_review_spec | adr) → spec_approved`。产物：`docs/spec/<rid>.md`、`docs/review/spec-r<N>.json`、`docs/review/human-spec-r<N>.md`。
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | `/api/requirements/{rid}/spec` | Spec 状态（version/stale/approved_at/next_decision/reviews） |
+| POST | `/api/requirements/{rid}/spec/next-decision` | **人工** `{decision, by, confirm:"human-reviewed"}` → decisions(kind=next_decision)；需 stage=adr_approved |
+| POST | `/api/requirements/{rid}/spec/generate` | S4 生成 PRD/HLD/LLD Markdown；需已有 next_decision，否则 `NEXT_DECISION_REQUIRED`；spec_version+1、`stale=0`、stage=auto_review_spec |
+| POST | `/api/requirements/{rid}/spec/auto-review` | S5 全新 Review Sub-Agent 输出结构化 findings JSON → `docs/review/spec-r<N>.json`；无 blocker → human_spec_review；有 blocker → spec_fix_required；**第 3 轮仍有 blocker → auto_review_escalated** |
+| POST | `/api/requirements/{rid}/spec/fix` | S5 修复：按 blocker findings 修订 Spec（版本递增）→ 回到 auto_review_spec；仅 stage=spec_fix_required 允许 |
+| POST | `/api/requirements/{rid}/spec/human-review` | S6 人工提意见 `{comment}`：Agent 归类建议 `adr-impacting|spec-only` + 理由 → `docs/review/human-spec-r<N>.md`，stage=human_spec_classify_pending |
+| POST | `/api/requirements/{rid}/spec/human-review/confirm` | **人工确认归类** `{round, by, confirm, classification?}`：`spec-only` → LLM 修订 Spec（版本递增）→ 重走自动 Review；`adr-impacting` → **ADR 全部重开为 Proposed（需人工重新 accept）、`adr_approved_at/spec_approved_at` 清空、`stale=1`、下游 stale 事件**；需 stage=human_spec_classify_pending |
+| POST | `/api/requirements/{rid}/spec/approve` | **S7 人工 Spec Approve** `{by, confirm}`：仅 human、禁止 Agent 名、需 stage=human_spec_review 且 `stale=false`；锁定 `spec_approved_at` / `spec_version`，stage=spec_approved |
+
+人工动作（next-decision / classify confirm / approve）统一使用 `confirm:"human-reviewed"` + 人工姓名 + Agent 名黑名单（`AGENT_NAME_REJECTED`）。测试：`backend/tests/test_m14_2.py` 3 例（Spec→自动 Review blocker→fix→clean→spec-only 修订→approve；adr-impacting 回 ADR 重开+下游 stale 再走通；3 轮 blocker 升级+非法 findings 502）；后端合计 21 passed。

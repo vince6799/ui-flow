@@ -209,7 +209,7 @@
 
 #### 切片（M14.1 → M14.3）
 - [x] **M14.1 调研 / Grill / ADR 分域 + 人工 ADR Approve**（已完成，2026-12-29）：`backend/app/full_dev.py` + API 路由：S0 `POST /api/projects/:id/requirements`（写 `docs/requirements/<rid>.md`，自动 S1 调研 → `docs/research/<rid>.md`，失败 stage=research_failed 可 `POST /research` 重试）；S2 GrillMe（`GET /grill`、`POST /grill/questions` 7 维度选择题 ≤5 题/轮、最多 5 轮 `GRILL_ROUNDS_EXCEEDED`、`POST /grill/answers` 记录 `decisions(source=user)` + 7 维度齐备判定、`POST /grill/finish` 未齐备需 `skip=true`“直接生成”否则 `GRILL_INCOMPLETE`，`docs/grill/<rid>.md` 留痕）；S3 ADR 分域（`POST /adr/draft` 生成 **fe-ui / be-ui / api** 三篇 Proposed ADR 到 `docs/adr/<domain>-NNNN-<slug>.md`，候选 ≥2 被拒需 reason；`GET /adrs` 状态）；**人工 ADR Approve**（`POST /adrs/:adr_id/accept` 需 confirm+人工姓名、Agent 名拒绝、全部 3 域 accepted 才置 stage=adr_approved 与 adr_approved_at，否则保持 adr_review）；`backend/tests/test_m14_1.py` 3 例（总计后端 18 pytest）。
-- [ ] **M14.2 Spec + 自动 Review 循环 + 人工 Review 归类 + 失效传播 + 人工 Spec Approve**：S4 下一步决定 + Spec 生成；S5 自动 Review 结构化 findings ↔ 修复循环（默认 ≤3 轮）；S6 归类机制（Agent 建议 classification+理由 → 人工确认写 decisions；adr-impacting 回 S3 → 人工重新 Accept → 下游产物/任务标记 stale 并重跑；spec-only → 改 Spec 重走）；S7 人工 Spec Approve（version/approved_at 锁定）。
+- [x] **M14.2 Spec + 自动 Review 循环 + 人工 Review 归类 + 失效传播 + 人工 Spec Approve**（已完成，2026-12-29）：`full_dev.py` 追加 S4–S7 与 API（`GET /spec`、`POST /spec/next-decision`、`POST /spec/generate`、`POST /spec/auto-review`、`POST /spec/fix`、`POST /spec/human-review`、`POST /spec/human-review/confirm`、`POST /spec/approve`）：S4 人工下一步决定（confirm+姓名）→ Spec 生成 `docs/spec/<rid>.md`（version 递增）；S5 全新 Review Sub-Agent 结构化 findings JSON（`docs/review/spec-r<N>.json`）↔ 修复循环，≤3 轮，第 3 轮仍有 blocker → `auto_review_escalated`，非法 findings 502；S6 人工意见 → Agent 归类建议（`adr-impacting|spec-only`+理由，`docs/review/human-spec-r<N>.md`）→ **人工确认**（decision 留痕）：`spec-only` 修订 Spec（版本递增）重走自动 Review；`adr-impacting` **ADR 全部重开 Proposed（文件+DB）、清空 `adr_approved_at/spec_approved_at`、`stale=1`、下游 stale 事件**，人工重新 accept ADR 后须重新生成 Spec；S7 人工 Spec Approve（confirm+人工姓名+Agent 名拒绝、`stale` 时拒绝）锁定 `spec_approved_at/spec_version`；`decisions.requirement_id` 迁移；`backend/tests/test_m14_2.py` 3 例（总计后端 21 pytest）。
 - [ ] **M14.3 TDD Build + 全新 Sub-Agent Code Review + 开发报告 + 人工验收**：Coding Plan YAML 解析（`id/depends_on/files/acceptance`）→ 依赖图调度；S8 TDD（`task_runs.red_tests/green_tests` 机读证据、测试运行器门禁、files 白名单、worktree/branch/commit）；S9 每轮全新 Sub-Agent Review（独立会话）↔ 修复（修后必测绿）循环；S10 `docs/reports/` 报告（含 Unresolved Issues 表）+ 人工最终验收；测试（归类/失效传播/TDD 门禁/会话隔离/报告）。
 
 ### 【v3.0 规划 / TODO】M15：Web（React+Vite）+ CLI 对等 + packs 合并 + 发布 v3.0.0
@@ -338,7 +338,7 @@
 - [x] M13.2 Agent Loop + 工具沙箱（read/write/edit 仅 files 范围、glob/grep、shell 白名单、仅 LLM 网络）+ Git 调度（worktree/branch/commit/不自动推送）+ 并行默认 3 + 重启恢复 + Blocking Question
 - [x] M13.3 最小闭环（新建项目 → LLM 连通 → 跑一个 Task）+ mock LLM/沙箱/项目校验测试（任务 API/CLI + test_m13_3.py）
 - [x] M14.1 调研 / Grill（7 维度、≤5 轮）/ ADR 分域（前端 UI·后端 UI·API）+ 人工 ADR Approve
-- [ ] M14.2 Spec + 自动 Review 循环（≤3 轮）+ 人工 Review 归类（Agent 建议 classification+理由，人工确认；adr-impacting 回 ADR 重开 + 下游 stale 重跑）+ 人工 Spec Approve
+- [x] M14.2 Spec + 自动 Review 循环（≤3 轮）+ 人工 Review 归类（Agent 建议 classification+理由，人工确认；adr-impacting 回 ADR 重开 + 下游 stale 重跑）+ 人工 Spec Approve
 - [ ] M14.3 TDD Build（Coding Plan YAML 依赖图；task_runs.red_tests/green_tests 机读门禁）+ 全新 Sub-Agent Code Review 多轮循环 + docs/reports 开发报告（Unresolved Issues 表）+ 人工验收 + 测试
 - [ ] M15.1 Web 前端（React+Vite 六页面 + 流程图/侧边栏 + ui-flow pack 审阅台，M12.4–M12.6 并入）
 - [ ] M15.2 CLI 对等 + 既有 ui-flow 子命令路由到 pack

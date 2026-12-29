@@ -75,6 +75,28 @@ class AdrAcceptIn(BaseModel):
     confirm: Optional[str] = None
 
 
+class NextDecisionIn(BaseModel):
+    decision: str
+    by: str
+    confirm: Optional[str] = None
+
+
+class SpecHumanReviewIn(BaseModel):
+    comment: str
+
+
+class SpecReviewConfirmIn(BaseModel):
+    round: int
+    by: str
+    confirm: Optional[str] = None
+    classification: Optional[str] = None
+
+
+class HumanActionIn(BaseModel):
+    by: str
+    confirm: Optional[str] = None
+
+
 def create_app(data_dir: str | None = None, token: str | None = None) -> FastAPI:
     """创建 FastAPI app。data_dir 为平台运行状态目录（默认 ~/.code-agent-studio）；token 缺省取 CODE_AGENT_TOKEN 或随机生成。"""
     resolved_dir = str(ensure_data_dir(data_dir))
@@ -213,6 +235,39 @@ def create_app(data_dir: str | None = None, token: str | None = None) -> FastAPI
     @router.post("/requirements/{requirement_id}/adrs/{adr_id}/accept")
     def adr_accept(requirement_id: str, adr_id: str, body: AdrAcceptIn):
         return {"ok": True, **fd.accept_adr(resolved_dir, requirement_id, adr_id, body.model_dump())}
+
+    # ---- full-dev S4–S7（M14.2）：下一步决定 / Spec / 自动 Review ↔ 修复 / 人工 Review 归类 / 人工 Approve ----
+    @router.get("/requirements/{requirement_id}/spec")
+    def spec_show(requirement_id: str):
+        return {"ok": True, **fd.get_spec(resolved_dir, requirement_id)}
+
+    @router.post("/requirements/{requirement_id}/spec/next-decision")
+    def spec_next_decision(requirement_id: str, body: NextDecisionIn):
+        return {"ok": True, **fd.confirm_next_decision(resolved_dir, requirement_id, body.model_dump())}
+
+    @router.post("/requirements/{requirement_id}/spec/generate")
+    def spec_generate(requirement_id: str):
+        return {"ok": True, **fd.generate_spec(resolved_dir, requirement_id)}
+
+    @router.post("/requirements/{requirement_id}/spec/auto-review")
+    def spec_auto_review(requirement_id: str):
+        return {"ok": True, **fd.auto_review_spec(resolved_dir, requirement_id)}
+
+    @router.post("/requirements/{requirement_id}/spec/fix")
+    def spec_fix(requirement_id: str):
+        return {"ok": True, **fd.fix_spec(resolved_dir, requirement_id)}
+
+    @router.post("/requirements/{requirement_id}/spec/human-review")
+    def spec_human_review(requirement_id: str, body: SpecHumanReviewIn):
+        return {"ok": True, **fd.request_human_spec_review(resolved_dir, requirement_id, body.model_dump())}
+
+    @router.post("/requirements/{requirement_id}/spec/human-review/confirm")
+    def spec_human_review_confirm(requirement_id: str, body: SpecReviewConfirmIn):
+        return {"ok": True, **fd.confirm_human_spec_review(resolved_dir, requirement_id, body.model_dump())}
+
+    @router.post("/requirements/{requirement_id}/spec/approve")
+    def spec_approve(requirement_id: str, body: HumanActionIn):
+        return {"ok": True, **fd.approve_spec(resolved_dir, requirement_id, body.model_dump())}
 
     @router.get("/settings/llm-profiles")
     def profiles_list():

@@ -118,6 +118,7 @@ CREATE TABLE IF NOT EXISTS rounds (
 CREATE TABLE IF NOT EXISTS decisions (
   id TEXT PRIMARY KEY,
   project_id TEXT NOT NULL REFERENCES projects(id),
+  requirement_id TEXT,
   kind TEXT NOT NULL,
   question TEXT,
   answer TEXT NOT NULL,
@@ -184,6 +185,7 @@ MIGRATIONS = [
     ("requirements", "stale", "INTEGER NOT NULL DEFAULT 0"),
     ("requirements", "updated_at", "TEXT"),
     ("rounds", "payload", "TEXT NOT NULL DEFAULT '{}'"),
+    ("decisions", "requirement_id", "TEXT"),
 ]
 
 

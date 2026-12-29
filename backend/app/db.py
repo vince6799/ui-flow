@@ -51,11 +51,13 @@ CREATE TABLE IF NOT EXISTS tasks (
   id TEXT PRIMARY KEY,
   project_id TEXT NOT NULL REFERENCES projects(id),
   title TEXT NOT NULL,
+  prompt TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'pending',
   branch TEXT,
   worktree_path TEXT,
   depends_on TEXT NOT NULL DEFAULT '[]',
   files TEXT NOT NULL DEFAULT '[]',
+  allowed_commands TEXT NOT NULL DEFAULT '[]',
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -67,6 +69,8 @@ CREATE TABLE IF NOT EXISTS task_runs (
   status TEXT NOT NULL DEFAULT 'running',
   red_tests TEXT,
   green_tests TEXT,
+  commit_sha TEXT,
+  output TEXT,
   started_at TEXT,
   ended_at TEXT
 );
@@ -132,11 +136,27 @@ def connect(data_dir: str | Path | None = None) -> sqlite3.Connection:
     return conn
 
 
+MIGRATIONS = [
+    ("tasks", "prompt", "TEXT NOT NULL DEFAULT ''"),
+    ("tasks", "allowed_commands", "TEXT NOT NULL DEFAULT '[]'"),
+    ("task_runs", "commit_sha", "TEXT"),
+    ("task_runs", "output", "TEXT"),
+]
+
+
+def _ensure_columns(conn: sqlite3.Connection) -> None:
+    for table, col, decl in MIGRATIONS:
+        cols = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}
+        if col not in cols:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {decl}")
+
+
 def init_db(data_dir: str | Path | None = None) -> Path:
     path = db_path(data_dir)
     conn = connect(data_dir)
     try:
         conn.executescript(SCHEMA)
+        _ensure_columns(conn)
         conn.commit()
     finally:
         conn.close()

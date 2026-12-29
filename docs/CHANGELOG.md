@@ -6,6 +6,14 @@
 - 拍板：仓库内 `ui-flow` 演进为「平台 + Workflow Packs」；技术栈 A（Python 3.12 + FastAPI + React/Vite + SQLite 平台内核；Node `scripts/` 保留为 `ui-flow pack` runtime）；M12 前端并入 M15.1。
 - `adr-0005` `supersedes: [toolkit-0001, portal-0001]`（旧 ADR superseded，双向校验通过）；`portal-0002` 补记 M12（accepted）；PLAN 重排为 M13/M14/M15，补 S6 归类机制与 TDD 机读证据、验收 #26；CI 新增 push-to-main 边界/ADR 兜底；发布 2.6.0（M12 后端）。
 
+### M13.2 Agent Loop / 工具沙箱 / Git 调度（`backend/`）
+- `llm.chat_completion`：OpenAI 兼容 `/chat/completions`（tools/tool_calls、SSE 流式聚合 content/tool_calls deltas、408/409/429/5xx 重试、超时、错误脱敏）。
+- `Sandbox`：`read_file`/`write_file`/`edit_file`（仅限 Task `files` 白名单；路径穿越/绝对路径/符号链接逃逸 `SandboxViolation` 并记录 violations）；`glob`/`grep`；`run_shell`（shlex 分词后拒绝 `; && || | > <` 等操作符与 `` ` ``/`$(`，命令前缀必须在 `allowed_commands` 白名单，env 仅白名单变量、不含 API Key/会话 token）；不提供 git 工具。
+- `gitops`：每 Task 独立分支 `task/<id>` + worktree `<local_dir>/.worktrees/<taskId>`（写 `.git/info/exclude`）；无 HEAD 自动空初始 commit；`commit_worktree` 本地提交（不自动 push/fetch）；按 local_dir 进程内锁避免并发 `index.lock`。
+- `agent.run_agent_loop`：工具循环（`TOOL_DEFS` 7 工具）、`max_steps`、`cancel_event`、`blocking_question`（`inferred_answer`+`inferred_from` → `resolved_decision`；否则 `blocking_question` pending_human 并 blocked）；沙箱违规作为工具错误返回并写 `events(sandbox.violation)`。
+- `tasks`：`create_task`（prompt/`files`/`depends_on`/`allowed_commands` 落库，迁移新增 tasks.prompt、tasks.allowed_commands、task_runs.commit_sha/output）；`run_task`（worktree、run 轮次、成功 commit→succeeded；blocked/cancelled/failed 状态与事件；沙箱违规上报）；`TaskScheduler`（依赖图调度、`max_concurrency` 默认读 settings=3、依赖失败/blocked→skipped、`recover_interrupted` running→interrupted 且已完成保留、`resume_interrupted` 重置 worktree 从头重跑）；`list_task_runs`/`list_decisions`。
+- 测试 `backend/tests/test_m13_2.py` 6 例（LLM 工具/流式/重试；沙箱白名单/穿越/符号链接/shell/env；task run git/worktree/commit 与越界上报；Blocking Question 双路径；并发 ≤3 与依赖顺序/依赖 blocked skip；重启恢复 resume 与 cancel）。后端 pytest 共 12 passed。
+
 ### M13.1 平台内核骨架（`backend/`）
 - `backend/app/db.py`：SQLite schema（settings、llm_profiles、projects + 预留 requirements、tasks、task_runs、rounds、decisions、events、jobs），WAL + 外键。
 - `backend/app/llm.py`：OpenAI 兼容 `GET {base_url}/models` 连通性检查（urllib 无 SDK、不消费 token、错误脱敏）。

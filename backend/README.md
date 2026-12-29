@@ -41,3 +41,31 @@ PYTHONPATH=backend python3 -m app.cli serve --port 8000      # 终端打印一�
 - 服务默认仅监听 `127.0.0.1`；所有 `/api/*`（除 `/api/health`）需要 `X-Platform-Token`（或 Bearer）；写操作另需 `X-CSRF-Token`（`/api/session` 下发）与同源 `Origin` 校验。
 - 运行状态存 `<data_dir>/studio.sqlite`（默认 `~/.code-agent-studio`，可用 `CODE_AGENT_DATA_DIR` 覆盖）；文档产物将写目标仓库 `docs/`（M13.2+）。
 - `local_dir` 即工作根目录 + git 目录 + 未来 Sub-Agent 沙箱边界；`remote_url` 仅写入 `origin`。
+
+## M13.2 新增：Agent Loop / 工具沙箱 / Git 调度 / 任务调度
+
+```
+app/llm.py       chat_completion：OpenAI 兼容 /chat/completions（tools/tool_calls、SSE 流式聚合、重试 408/409/429/5xx、超时、错误脱敏）
+app/sandbox.py   Sandbox(root=worktree, files_whitelist, allowed_commands)
+                 - read_file / write_file / edit_file（仅限 files 白名单；路径穿越/绝对路径/符号链接逃逸一律 SandboxViolation 并记录 violations）
+                 - glob / grep（限沙箱内；glob 支持 ** 零层/多层）
+                 - run_shell（shlex 分词后拒绝 shell 操作符 ; && || | > < 等；命令前缀须在 allowed_commands 白名单；env 仅白名单变量，绝不含 API Key/会话 token）
+                 - 不提供 git 工具（git 由调度器执行）；越界写入不落盘并记入 events(sandbox.violation)
+app/gitops.py    每 Task 独立分支 `task/<id>` + worktree `<local_dir>/.worktrees/<taskId>`（写入 .git/info/exclude）；
+                 新仓库自动空初始 commit；commit_worktree 本地提交（不 push/fetch）；按 local_dir 加进程内锁防并发 index.lock
+app/agent.py     run_agent_loop：自实现工具循环；tools/tool_calls 分发；blocking_question（inferred → resolved_decision，否则 blocked）；
+                 取消（cancel_event）、max_steps、沙箱违规以工具错误返回并上报
+app/tasks.py     create_task / run_task / list_task_runs / list_decisions / recover_interrupted / TaskScheduler
+                 - Task prompt 落库；run 轮次递增；成功→commit + task succeeded；blocked/cancelled/failed 分别记状态与 events
+                 - TaskScheduler：按 depends_on 依赖图调度，并行上限默认取 settings.max_concurrency（默认 3）；
+                   依赖失败/blocked → 下游 skipped；resume_interrupted 重跑 interrupted/queued（worktree reset --hard + clean -fd 从头执行）
+                 - 重启恢复 recover_interrupted：running runs → interrupted，running tasks → interrupted；已完成任务不变
+app/tests        test_m13_2.py：LLM 流式/工具 calls/重试；沙箱白名单/穿越/符号链接/shell/env；task run git/commit/worktree；
+                 blocking question 双路径；并发<=3 与依赖顺序；依赖 blocked→skip；重启恢复+resume；取消
+```
+
+### 运行任务测试（mock LLM，无需真实模型）
+
+```bash
+PYTHONPATH=backend python3 -m pytest backend/tests -q      # 12 passed（M13.1 6 + M13.2 6）
+```

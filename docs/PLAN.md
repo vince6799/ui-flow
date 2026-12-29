@@ -1,10 +1,11 @@
-# 工作流与 Skills 系统开发 Plan（v2.4 · 全部里程碑已交付；聚焦基础设施本身）
+# 工作流与 Skills 系统开发 Plan（v2.5 · M1–M11 已交付；M12 待开发；聚焦基础设施本身）
 
 > v1.0.0 已交付（见 `docs/CHANGELOG.md`）。**v1.1 增量**：新增审美与审计两个 Skill、多 Agent 入口防分叉、一键 `init`。
 > **v2.0 多平台扩展（M6–M9）已交付**：在 web 之上增加 desktop（macOS / Windows / Linux）与 mobile（Android / iOS）UI 流程支持；按决策 D1=B Tauri、D2=A React Native、D3=B 拆 feature 分阶段解锁、D4=A 本地截图提交（D2/D4 已由用户确认保持默认）。同一套 brief → design-direction → 变体 → 审计 → 人工门禁 → API 接入，同一套门禁状态机与 Tier 1→2→3 隔离规则，增加「平台轴」。
 > **v2.1 交互门户（M10）已交付**：Server Web 页面（review UI 与 approve/reject）。
 > **v2.2 决策记录（M11）已交付**：**整个开发过程遵循 ADR**（`docs/adr/`、Proposed → 人工评审 Accepted → 实现、`check-adr` + CI `adr` 步骤、回填 8 篇：gate-0001 / tier-0001 / init-0001 / platform-0001 / tokens-0001 / contracts-0001 / portal-0001 / toolkit-0001 + adr-0001）。
 > 路径约定：Plan 中的 `.skills/` 即仓库单一事实源 `skills/<name>/SKILL.md`；`.claude/skills`、`.agents/skills`、`.cursor/rules`、`AGENTS.md` 均为薄引用（见 §2 M4）。
+> **v2.6 门户完整操作台（M12）仅规划 / TODO（未实施）**：让 Server Web UI 能执行 ui-flow 完整操作（新建 feature → brief/调子/变体/截图/审计 → ADR accept → approve/reject → api-integrator/integrate），同时保持人工审批属性与门禁不变量；以【v2.6】标注。
 
 本计划只规划**工作流引擎、Skills 规范、门禁协议与自动化校验**的开发与迭代（不包含业务功能页面开发），目标是交付一套可复用、可测试、可支持多人并发的 Agent UI 工作流包。
 
@@ -26,6 +27,7 @@
 - 【v2.0】**平台隔离底座**：每个技术栈一个包（web `packages/ui` 不变；新增 `packages/ui-desktop` / `packages/ui-mobile` 或按原生平台拆包），各自遵循 Tier 1（设计系统原生实现）/ Tier 2（第三方库经适配器隔离）/ Tier 3（Tonic 风格自建）；`tiers.json` 与导入扫描按平台配置。
 - 【v2.0】**平台中立令牌**：`design/tokens.css` 升级为 `design/tokens.json` 单一来源，生成 CSS / SwiftUI Asset Catalog / Compose Theme / WinUI Resource 等产物，CI 校验生成物与源一致。
 - 【v2.0】**平台工具链**：`scripts/capture-previews.mjs`（按平台采集四态截图）、`view-lock.<platform>.json`（替代 web 专属的 `dom-lock.json`）、按平台的审计参考与度量方法。
+- 【v2.6】**Server Web 完整操作台**：`web/` 单页从“审阅+审批”升级为工作流控制台；`scripts/server.mjs` 新增受控动作 API + `scripts/lib/jobs.mjs` 任务执行器（allowlist + 每 feature 队列 + SSE 日志 + Agent adapter 调用本机 claude/codex/pi）；**人工动作（approve/reject/reintegrate/ADR accept）与 Agent 动作严格分离**（Job 子进程不继承会话 token，无法调用人工端点）；人工按钮仍走同一状态机与契约校验，UI 与 CLI 结果字段一致。
 - 【v2.4】**工作流遵循 ADR（feature ADR）**：业务功能在 `docs/adr/<feature>-<NNNN>-<slug>.md` 记录架构/设计决策（编号前缀 = 具体 feature 名）；`brief-griller` 起草 `proposed` → 人工 `check-adr --accept <id> --by <姓名>` 置 `accepted`；`gate ready` 需存在、`approve`/`integrate` 需全部 `accepted`；`ui-flow-check` `adr` 步骤按 state 复查；`init` 为业务仓库安装 `docs/adr/` 脚手架。
 - 【v2.2】**ADR（Architecture Decision Record）**：仓库 `docs/adr/`（编号 **`<feature>-<NNNN>-<slug>.md`**——带 feature 前缀防并行编号冲突 + `_template.md` + `README.md` 索引）；记录全部架构性决策（协议/Schema、状态机、门禁与边界规则、Tier 规则、平台栈、令牌机制、Skill 契约、CI 架构、门户安全模型等）；**整个开发过程遵循 ADR**：变更涉及上述领域时必须先提交 ADR（Proposed）→ 评审 → 合入时 Accepted → 再实现；被替代的 ADR 标记 `superseded` 并交叉引用；`scripts/check-adr.mjs`（CI `adr` 步骤）校验格式/编号/索引/替代链，以及对受保护路径的变更是否同时带 ADR。
 - 【v2.1】**Server Web 页面（review UI + approve）**：`scripts/server.mjs`（零依赖 Node HTTP，`ui-flow serve`）+ 单页前端（`web/` 目录）；浏览 feature/brief/design-direction/变体四态截图/audit-report/checklist，并在页面上完成 **人工 review → approve / reject**；写入复用 `scripts/lib/state-machine.mjs`（与 CLI 同一状态机、同一记录格式）；审批必须由人本机交互确认，Agent 不得自助审批。
@@ -134,6 +136,23 @@
 - [x] **文档**：`docs/adr/README.md`（流程 SOP + 何时需要 ADR 的速查表 + 状态流转图）；`docs/CHANGELOG.md` 记录 2.3.0；README 增加 ADR 章节与命令。
 - [x] **工作流 feature ADR（v2.4 扩展）**：`ui-flow` 工作流开发过程同样遵循 ADR —— 业务功能在 `docs/adr/<feature>-NNNN-<slug>.md` 记录决策（编号前缀 = 具体 feature 名，见 `adr-0002`）；`brief-griller` 起草 proposed；人工 `check-adr --accept <id> --by <姓名>` 置 accepted（TTY 确认、Agent 名黑名单）；`gate ready` 需存在、`approve`/`integrate` 需全部 accepted；`ui-flow-check` 的 `adr` 步骤按 state 复查；`init` 安装 `docs/adr/` 脚手架；Skills、`specs/README.md §2.2.0`、AGENTS 规则第 9 条与 `tests/workflow-adr.test.mjs` 齐全。
 
+### 【v2.6 仅规划 / TODO】M12：Server Web 门户完整操作台（Day 28–32）
+- [ ] **ADR 先行**：新增 `docs/adr/portal-0002-full-operation-console.md`（Proposed → 人工评审 Accepted）；记录架构（确定性动作 API + 受控 Job 执行器 + 人工/Agent 动作隔离）；列被拒方案（前端直调 LLM API Key；开放任意 shell 命令）与安全边界。
+- [ ] **Job 执行器 `scripts/lib/jobs.mjs`**：`action` allowlist（`run-skill:<skill>` 仅允许 `skills/` 枚举出的 6 个 skill、`ready`、`capture-run`、`integrate`、`previews-check`、`adr-sync-index`；**无任意 shell**）；每 feature 串行队列 + 写锁、超时与取消；日志缓冲 + SSE/轮询；Agent adapter（`claude -p` / `codex exec` / `pi`，可由 `ui-flow.config.json` 配 `agentRunner`）；`prompt = skills/<skill>/SKILL.md + 用户输入`；cwd 限定仓库/worktree；**子进程剥离 `X-Ui-Flow-Token` 等会话凭据，env 白名单**。
+- [ ] **server API 扩展（`scripts/server.mjs`）**：
+  - `POST /api/features` `{feature, platforms}` → `gate init` + 目录创建（slug/平台启用校验）
+  - `GET /api/features/:f/phase` → 当前阶段、下一步可用动作、各契约/ADR 状态（由 gate.state + contracts 推导）
+  - `PUT /api/features/:f/docs/:doc` → 写 `brief.md` / `design-direction.md` / `audit-report.json` / `checklist.md`，返回 lint / 契约错误（非法拒绝或带错返回）
+  - `POST /api/features/:f/jobs` → 运行 skill / ready / capture-run / integrate 等受控动作，返回 `{jobId}`；`GET /api/jobs/:id` 与 `GET /api/jobs/:id/stream`（SSE）、`POST /api/jobs/:id/cancel`
+  - `POST /api/features/:f/previews` → 上传 PNG（仅图片、大小上限、路径必须在 `specs/<f>/previews/<platform>/`）或触发 capture-run
+  - `POST /api/features/:f/adr/accept` `{id, by, confirm:"human-reviewed"}` → 人工 accept（复用 `acceptAdr`，记录 human）
+  - `POST /api/features/:f/integrate` → 仅 `ui_approved` 且 audit/ADR/契约/视图锁齐全；复用同一 `transition`
+  - 既有 `approve`/`reject`/`assert` 语义不变；所有端点保持 token + CSRF + 同源校验，人工动作需 confirm
+- [ ] **前端工作台 `web/`**：阶段进度条（Brief → 调子 → 变体 → 审计 → 审批 → API）；文档编辑 + 实时 lint/契约提示；Skill 运行按钮 + 流式日志 + 取消；变体四态/上传/`capture-previews --run`/`gate ready` 按钮；审批区（ADR 列表与人工 accept、approve/reject、waiver、purge、记录）；API 区（OpenAPI 输入、api-map/view-lock/conflicts、integrate）；任务历史面板。
+- [ ] **安全不变量**：approve / reject / reintegrate / ADR accept 只能是人工动作（confirm + token + CSRF + 人工姓名；Agent Job 无 token，无法调用）；写路径白名单（feature slug、doc 名、previews 路径防穿越）；上传仅 PNG 且大小受限；日志不泄漏 token；仍默认仅监听 `127.0.0.1`；Job 运行不继承会话 token。
+- [ ] **测试**：`tests/jobs.test.mjs`（队列串行/取消/超时/allowlist 拒绝未知 action/环境与 token 剥离）；`tests/server-console.test.mjs`（新端点 400/401/403/404/409、文档编辑契约、上传越界/类型/大小、人工 vs Agent 隔离、integrate 前置、UI/CLI 写入字段一致）；扩展 `tests/web-portal-e2e.test.mjs` 覆盖浏览器全链路（新建 feature → 编辑 brief → 运行 stub Job → 生成/上传截图 → ready → ADR accept → approve → integrate），并断言 Job 身份不能 approve/accept。
+- [ ] **文档与发布**：`docs/server.md` 新端点/操作矩阵/安全模型；README、getting-started（Web 全流程）、troubleshooting（job 失败/超时/allowlist/token 隔离/上传限制）；CHANGELOG `2.6.0`；版本升至 `2.6.0`。
+
 ---
 
 ## 3. 验收标准（Skill/工作流级）
@@ -153,6 +172,9 @@
 13. 【v2.1】**Web 门户闭环**：通过 Server Web 页面可完整走完「浏览 feature → 审阅 brief/调子/四态截图/审计 → approve 或 reject → `gate.json` 更新」；approve/reject 必须带人工确认字段与本机 token；与 CLI 审批产生的 `gate.json` 字段（state、approvals/rejections、history、audit_waiver）逐项一致。
 14. 【v2.1】**审批防绕过**：无 token → 401；缺交互确认 → 403；blocker 无 waiver → 400；Agent 名 `--by` 拒绝；server 只监听 127.0.0.1（除显式 `--host` 且打印风险提示）；仅写 `specs/<feature>/gate.json`；零新增运行时依赖。
 15. 【v2.2】**ADR 全程遵循**：100% 的架构性变更（协议 Schema、状态机、门禁规则、Tier 规则、平台栈、令牌、Skill 契约、CI 架构、门户安全模型）在实现前有对应 ADR（Proposed → Accepted），PR 中附 ADR 链接；回填 ADR 覆盖已交付关键决策（gate-0001、tier-0001、init-0001、platform-0001、tokens-0001、contracts-0001、portal-0001、toolkit-0001；adr-0001 编号前缀规范）。
+18. 【v2.6】**Web 全流程闭环**：通过 Server Web 门户可完成完整 ui-flow 操作（新建 feature → brief/调子/变体/截图/审计 → ADR accept → approve/reject → api-integrator/integrate）；Web 与 CLI 产生的 gate/契约记录字段一致（仅 `source`/actor 标明入口），门禁不变量不变。
+19. 【v2.6】**人工/Agent 隔离**：approve / reject / reintegrate / ADR accept 仅人工（confirm + token + CSRF + 人工姓名）可执行；Job 执行器运行的 Agent 无法获取会话 token、无法调用人工端点；未知 action/任意 shell 被 allowlist 拒绝。
+20. 【v2.6】**受控写入与日志**：文档/预览上传有类型、大小与路径白名单（防穿越）；日志与 API 响应不泄漏 token；每 feature 串行队列，取消/超时可用；SSE/轮询日志可观测。
 17. 【v2.2/v2.4】**工作流遵循 ADR**：每个功能 `ready` 前存在 `docs/adr/<feature>-NNNN-*.md`（前缀=feature 名）、`approve`/`integrate` 前该功能全部 ADR 为 `accepted`；Accepted 仅人工 `check-adr --accept` 可设置（Agent 名/非 TTY 被拒）；`ui-flow-check` 的 `adr` 步骤按 state 强制；`init` 为业务仓库安装 `docs/adr/` 脚手架。
 16. 【v2.2】**ADR 校验有效**：`adr` 检查步骤 100% 拦截：编号不连续/重复、缺必填字段、候选方案 <2、索引不一致、`superseded` 断链、受保护路径变更无 ADR 且无 `adr-not-needed` 标签；`accepted` 不可由 Agent 自动设置。
 
@@ -179,10 +201,14 @@
 - 【v2.2】**ADR 流于形式**：模板强制「候选方案 ≥2 含被拒原因 + 后果 + 回滚」，校验拦截空泛 ADR；评审由 CODEOWNERS 负责，Accepted 必须人工设置（类比审批的人工属性）。
 - 【v2.2】**ADR 过期/断链**：`superseded` 必须指向存在的新 ADR 并双向引用，`check-adr` 在 CI 强制；索引自动校验同步。
 - 【v2.2】**过度官僚拖慢小改动**：允许 `adr-not-needed` 标签（在 PR 说明理由）放行非架构性变更；速查表明确哪些路径触发 ADR 要求。
+- 【v2.6】**UI 成为 Agent 自助审批通道**：人工动作与 Job 执行器严格分权（Job 子进程不继承 token、无人工端点凭据）；人工动作仍需 confirm + TTY 语义、记录 actor_type/human；E2E 断言 Job 身份调用 approve/accept 被拒。
+- 【v2.6】**任意命令/路径注入**：Job 仅接受 allowlist action + 枚举 skill；feature/doc/预览路径全部白名单校验（防 `..` 穿越）；上传仅 PNG 且有大小上限。
+- 【v2.6】**Agent CLI 兼容性与漂移**：通过 `agentRunner` 适配 claude/codex/pi，prompt 仅读取 `skills/` 单一事实源；日志与产物按统一契约校验，不依赖某 Agent 私有格式。
+- 【v2.6】**长任务与并发**：每 feature 队列 + 超时 + 取消；SSE 断线可轮询；写 gate 仍用 feature 锁串行化。
 
 ---
 
-## 5. 实施进度（全部里程碑已交付）
+## 5. 实施进度（M1–M11 已交付；M12 待开发）
 
 已完成（本次）：
 - [x] `docs/PLAN.md`（本文件）
@@ -213,6 +239,14 @@
 - [x] M10（v2.1）Server Web 页面：`scripts/server.mjs` + `web/` 单页（feature 列表 / brief / 调子 / 四态对照 / 审计 / checklist）+ approve/reject 面板 + 一次性 token 防 Agent 自助审批 + `scripts/lib/approve.mjs` 共用状态机 + `tests/server.test.mjs` + 文档
 - [x] M11（v2.2）ADR 决策记录体系（编号带 feature 前缀 `<feature>-<NNNN>` 防冲突）：`docs/adr/`（`_template.md` + `README.md` 索引）+ 回填历史 ADR（gate-0001…toolkit-0001 + adr-0001） + `scripts/check-adr.mjs`（CI `adr` 步骤）+ 受保护路径变更强制 ADR（或 `adr-not-needed`）+ PR 模板/CODEOWNERS/AGENTS 硬规则 + `tests/adr.test.mjs` + 文档；**整个开发过程遵循 ADR（Proposed → Accepted → 实现）**
 
+
+### 待开发（v2.6 M12：Server Web 完整操作台 —— 仅规划 / TODO）
+
+- [ ] M12 ADR：`docs/adr/portal-0002-full-operation-console.md`（Proposed → 人工 Accepted）
+- [ ] M12 Job 执行器：`scripts/lib/jobs.mjs`（allowlist / 队列 / 超时取消 / SSE 日志 / Agent adapter / 子进程剥离 token）
+- [ ] M12 server API：`POST /api/features` · `GET /api/features/:f/phase` · `PUT /api/features/:f/docs/:doc` · `POST /api/features/:f/jobs` · `GET /api/jobs/:id` + `/stream` · `POST /api/jobs/:id/cancel` · `POST /api/features/:f/previews` · `POST /api/features/:f/adr/accept` · `POST /api/features/:f/integrate`
+- [ ] M12 前端工作台：阶段进度条 + 文档编辑/契约提示 + Skill 运行与流式日志 + 截图上传/run/ready + 审批/ADR 区 + API 区 + 任务历史
+- [ ] M12 测试与文档：`tests/jobs.test.mjs`、`tests/server-console.test.mjs`、E2E 全链路扩展；`docs/server.md`/README/getting-started/troubleshooting/CHANGELOG 2.6.0
 
 ## 5.1 后续可选（需环境，已工具化）
 

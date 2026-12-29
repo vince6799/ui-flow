@@ -1,7 +1,7 @@
-# 工作流与 Skills 系统开发 Plan v1.1 + v2.0（多平台仅规划；聚焦基础设施本身）
+# 工作流与 Skills 系统开发 Plan（v2.4 · 全部里程碑已交付；聚焦基础设施本身）
 
-> v1.0.0 已交付（见 `docs/CHANGELOG.md`）。本版为 **v1.1 增量**：新增审美与审计两个 Skill、多 Agent 入口防分叉、一键 `init`，对应任务与验收标准以【v1.1】标注。
-> **v2.0 多平台扩展（M6–M9）仅规划、未实施**：在 web 之上增加 desktop（macOS / Windows / Linux）与 mobile（Android / iOS）UI 流程支持，以【v2.0】标注。设计原则不变：同一套 brief → design-direction → 变体 → 审计 → 人工门禁 → API 接入，同一套门禁状态机与 Tier 1→2→3 隔离规则，只是增加「平台轴」。
+> v1.0.0 已交付（见 `docs/CHANGELOG.md`）。**v1.1 增量**：新增审美与审计两个 Skill、多 Agent 入口防分叉、一键 `init`。
+> **v2.0 多平台扩展（M6–M9）已交付**：在 web 之上增加 desktop（macOS / Windows / Linux）与 mobile（Android / iOS）UI 流程支持；按决策 D1=B Tauri、D2=A React Native、D3=B 拆 feature 分阶段解锁、D4=A 本地截图提交（D2/D4 已由用户确认保持默认）。同一套 brief → design-direction → 变体 → 审计 → 人工门禁 → API 接入，同一套门禁状态机与 Tier 1→2→3 隔离规则，增加「平台轴」。
 > **v2.1 交互门户（M10）已交付**：Server Web 页面（review UI 与 approve/reject）。
 > **v2.2 决策记录（M11）已交付**：**整个开发过程遵循 ADR**（`docs/adr/`、Proposed → 人工评审 Accepted → 实现、`check-adr` + CI `adr` 步骤、回填 8 篇：gate-0001 / tier-0001 / init-0001 / platform-0001 / tokens-0001 / contracts-0001 / portal-0001 / toolkit-0001 + adr-0001）。
 > 路径约定：Plan 中的 `.skills/` 即仓库单一事实源 `skills/<name>/SKILL.md`；`.claude/skills`、`.agents/skills`、`.cursor/rules`、`AGENTS.md` 均为薄引用（见 §2 M4）。
@@ -26,6 +26,7 @@
 - 【v2.0】**平台隔离底座**：每个技术栈一个包（web `packages/ui` 不变；新增 `packages/ui-desktop` / `packages/ui-mobile` 或按原生平台拆包），各自遵循 Tier 1（设计系统原生实现）/ Tier 2（第三方库经适配器隔离）/ Tier 3（Tonic 风格自建）；`tiers.json` 与导入扫描按平台配置。
 - 【v2.0】**平台中立令牌**：`design/tokens.css` 升级为 `design/tokens.json` 单一来源，生成 CSS / SwiftUI Asset Catalog / Compose Theme / WinUI Resource 等产物，CI 校验生成物与源一致。
 - 【v2.0】**平台工具链**：`scripts/capture-previews.mjs`（按平台采集四态截图）、`view-lock.<platform>.json`（替代 web 专属的 `dom-lock.json`）、按平台的审计参考与度量方法。
+- 【v2.4】**工作流遵循 ADR（feature ADR）**：业务功能在 `docs/adr/<feature>-<NNNN>-<slug>.md` 记录架构/设计决策（编号前缀 = 具体 feature 名）；`brief-griller` 起草 `proposed` → 人工 `check-adr --accept <id> --by <姓名>` 置 `accepted`；`gate ready` 需存在、`approve`/`integrate` 需全部 `accepted`；`ui-flow-check` `adr` 步骤按 state 复查；`init` 为业务仓库安装 `docs/adr/` 脚手架。
 - 【v2.2】**ADR（Architecture Decision Record）**：仓库 `docs/adr/`（编号 **`<feature>-<NNNN>-<slug>.md`**——带 feature 前缀防并行编号冲突 + `_template.md` + `README.md` 索引）；记录全部架构性决策（协议/Schema、状态机、门禁与边界规则、Tier 规则、平台栈、令牌机制、Skill 契约、CI 架构、门户安全模型等）；**整个开发过程遵循 ADR**：变更涉及上述领域时必须先提交 ADR（Proposed）→ 评审 → 合入时 Accepted → 再实现；被替代的 ADR 标记 `superseded` 并交叉引用；`scripts/check-adr.mjs`（CI `adr` 步骤）校验格式/编号/索引/替代链，以及对受保护路径的变更是否同时带 ADR。
 - 【v2.1】**Server Web 页面（review UI + approve）**：`scripts/server.mjs`（零依赖 Node HTTP，`ui-flow serve`）+ 单页前端（`web/` 目录）；浏览 feature/brief/design-direction/变体四态截图/audit-report/checklist，并在页面上完成 **人工 review → approve / reject**；写入复用 `scripts/lib/state-machine.mjs`（与 CLI 同一状态机、同一记录格式）；审批必须由人本机交互确认，Agent 不得自助审批。
 
@@ -71,12 +72,12 @@
 - [x] 冻结 `v1.0` Skill 模板与 CI 动作，建立变更版本号与向后兼容规则。
 - 【v1.1】补充多 Agent 入口接入说明（Claude Code / Codex / Pi / Cursor 如何复用同一套 `skills/`：软链接优先、`--copy` 兜底、CI 防分叉）；`docs/CHANGELOG.md` 记录 1.1.0。
 
-### 【v2.0 仅规划】M6：平台抽象与协议 v2.0（Day 13–14）
+### M6：平台抽象与协议 v2.0（Day 13–14，已交付）
 - [x] **平台栈决策门（人工，已拍板）**：结论在实施 M6 时写入 `ui-flow.config.json#platforms.<p>.stack`（目标仓库拥有、CODEOWNERS 保护）并记录到首个受影响 brief 的 Decisions（`Source=user`）：
   - **D1 桌面栈 = B. Tauri**（已拍板）：前端同构，桌面端复用 web 技术栈与 `@ui-flow/ui`（Tonic UI v3）；`packages/ui-desktop` 只补桌面原语（窗口/菜单/托盘/快捷键/系统对话框）；需 Rust 工具链；Tier 1 仍以 Tonic 语义收口进 `packages/ui-desktop/src/tonic/`。
-  - **D2 移动栈 = A. React Native**（未显式指定，按推荐 default 记录；可改）：复用 TS/DTO/令牌，UI 组件独立 Tier 1（`packages/ui-mobile`）；四态 Mock 用 `__UI_FLOW_STATE__` 注入。
+  - **D2 移动栈 = A. React Native**（已由用户确认保持默认）：复用 TS/DTO/令牌，UI 组件独立 Tier 1（`packages/ui-mobile`）；四态 Mock 用 `__UI_FLOW_STATE__` 注入。
   - **D3 平台粒度 = B. 按平台分阶段解锁（拆 feature 实现）**（已拍板）：每个平台独立 feature（如 `orders-web` / `orders-macos` / `orders-android`），`brief.md` 的 `platforms` 为单平台（或该子 feature 负责的平台集合），platform feature 之间在 brief §2/§7 互相引用需求来源；**状态机语义不变**（单 feature 独立 `ui_approved`，不做 per-platform 审批）；需求级聚合视图用聚合 brief / issue 列出各 platform feature 状态。前置注意：共享 `features/<root>/api/` 时按各子 feature 的 gate 逐个校验（`featureFromApiPath` 规则保持不变，API 客户端放 `features/<子feature>/api/`）。
-  - **D4 截图产物 = A. 本地 `capture-previews` 生成并提交 PNG**（未显式指定，按推荐 default 记录；可改）：与 web 现状一致，CI 只做静态校验。
+  - **D4 截图产物 = A. 本地 `capture-previews` 生成并提交 PNG**（已由用户确认保持默认）：与 web 现状一致，CI 只做静态校验。
 - [x] 协议 v2.0（破坏性，升主版本）：brief frontmatter 新增必填 `platforms`（取值 `web` · `macos` · `windows` · `linux` · `android` · `ios` 的非空子集；**按 D3=B，platform feature 通常只声明 1 个平台**）；`gate.json` 新增 `platforms[]`（来自 brief），`variants[].platform`、`approvals[].platform` 必填（单平台 feature 可省但强烈建议显式）；`api_integration.view_locks{<platform>: path}` 取代 `dom_lock_path`，`dom_verified` → `view_verified`（每平台一项）。
 - [x] 目录布局 v2.0：`features/<f>/ui/<platform>/V<n>/`（web 也迁入 `ui/web/`，保持对称）；预览 `specs/<f>/previews/<platform>/V<n>-{empty,loading,error,success}.png`；跨平台共享代码放 `features/<f>/ui/_shared/`（不是变体，不要求出截图/审计）；平台专属 API 客户端放 `features/<f>/api/<platform>/`（仍匹配现有 api 路径门禁）。
 - [x] `scripts/migrate-v2.mjs`：迁移 `ui/V<n>` → `ui/web/V<n>`，重写 `variants.json` / `gate.json` 中的路径与新增字段（history 不改写，仅在末尾追加 `migrate` 记录）。
@@ -181,7 +182,7 @@
 
 ---
 
-## 5. 实施进度（v1.1 与 v2.0 仅规划；供续作）
+## 5. 实施进度（全部里程碑已交付）
 
 已完成（本次）：
 - [x] `docs/PLAN.md`（本文件）
@@ -189,7 +190,7 @@
 - [x] `skills/ui-audit-guidelines/SKILL.md` + `references/`（checklist、measuring、report-format）
 - [x] Skill `order` 重排（griller 1 → director 2 → variants 3 → audit 4 → gatekeeper 5 → integrator 6）、`.claude-plugin/plugin.json` 收录、`sync-agents` 重新生成入口
 
-待完成（下一轮，按顺序）：
+已完成（v1.1 交付记录）：
 - [x] M1 契约：`scripts/lib/contracts.mjs` + `scripts/skill-output-check.mjs`（design-direction / audit-report 校验，含 forbidden:n 覆盖与 Tier 联动）
 - [x] M1 Schema：`gate.schema.json` 审批记录增加可选 `audit_waiver`
 - [x] M2 接入：`brief-to-variants`（前置检查后调用 design-director；变体遵循禁止清单）、`ui-gatekeeper`（呈审前调用 ui-audit-guidelines；approve 提示 `--waive-audit`）
@@ -202,7 +203,7 @@
 - [x] M4 测试：`tests/contracts.test.mjs`、`tests/cross-agent.test.mjs`（fixtures ×3 Agent、3×3 交叉、越界样例）；更新 `cli.test` / `worktree-concurrency.test` / `agents-sync.test` 夹具（写入 design-direction 与 audit-report）
 - [x] M5 文档：README 技能表与门禁表、getting-started 多 Agent 入口节、troubleshooting 新错误码、CHANGELOG 1.1.0
 
-待完成（v2.0 多平台扩展，仅规划；先完成上面的 v1.1 项，再按 M6 → M9 顺序）：
+已完成（v2.0 多平台扩展 M6–M9 / M10 / M11）：
 - [x] M6 人工决策门 D1–D4 已拍板：**D1=B Tauri · D2=A React Native（默认）· D3=B 按平台拆 feature 分阶段解锁 · D4=A 本地截图提交（默认）**（实施时写入 `ui-flow.config.json#platforms`）
 - [x] M6 协议 v2.0：brief `platforms`、gate `platforms[]` 与 `variant.platform` / `approval.platform`、`view_locks` 取代 `dom_lock_path`
 - [x] M6 目录布局 `ui/<platform>/V<n>` + `migrate-v2.mjs`；`design/tokens.json` + `gen-tokens.mjs`
@@ -212,9 +213,18 @@
 - [x] M10（v2.1）Server Web 页面：`scripts/server.mjs` + `web/` 单页（feature 列表 / brief / 调子 / 四态对照 / 审计 / checklist）+ approve/reject 面板 + 一次性 token 防 Agent 自助审批 + `scripts/lib/approve.mjs` 共用状态机 + `tests/server.test.mjs` + 文档
 - [x] M11（v2.2）ADR 决策记录体系（编号带 feature 前缀 `<feature>-<NNNN>` 防冲突）：`docs/adr/`（`_template.md` + `README.md` 索引）+ 回填历史 ADR（gate-0001…toolkit-0001 + adr-0001） + `scripts/check-adr.mjs`（CI `adr` 步骤）+ 受保护路径变更强制 ADR（或 `adr-not-needed`）+ PR 模板/CODEOWNERS/AGENTS 硬规则 + `tests/adr.test.mjs` + 文档；**整个开发过程遵循 ADR（Proposed → Accepted → 实现）**
 
+
+## 5.1 后续可选（需环境，未实现）
+
+以下为已知的残余增强项，依赖外部工具链/运行环境，按推荐列为可选（不阻塞现有门禁与 CI）：
+
+- [ ] `capture-previews.mjs` **真正执行**平台截图驱动（安装 Playwright / tauri-driver / Detox + adb/simctl 模拟器，把 `--print` 计划变为 `--run` 实跑）
+- [ ] `packages/ui-desktop` / `packages/ui-mobile` 安装依赖并跑 `tsc` / Tauri / React Native 原生构建与真机/模拟器验证（当前为隔离骨架 + 静态校验）
+- [ ] Web 门户浏览器端 E2E（DOM 渲染/表单勾选/提交链路；零依赖限制下先以 API + 静态断言覆盖，引入浏览器驱动需评估 ADR）
+
 ---
 
-## 6. 【v2.0】平台矩阵（速查；栈为 M6 决策门的推荐 default，最终以 `ui-flow.config.json#platforms` 为准）
+## 6. 【v2.0】平台矩阵（速查；决策 D1–D4 已确认，最终以 `ui-flow.config.json#platforms` 为准）
 
 | 平台 | 推荐栈 | 包 / 入口 | Tier 1（设计系统原生） | Tier 2（适配器） | Tier 3（自建） | 四态 Mock 与截图 | 视图锁键名 | 审计基线 |
 |------|--------|-----------|------------------------|------------------|----------------|------------------|------------|----------|
@@ -222,8 +232,8 @@
 | macos | **D1=B：Tauri（已拍板）** | `packages/ui-desktop`（Tauri 壳共享） | Tonic 语义 → 平台主题（窗口/菜单/快捷键原语） | 第三方桌面库经适配器（`@tauri-apps/api` 经适配器隔离） | Tonic 风格自建 | 窗口态注入 + Playwright 连 Tauri WebView / `tauri-driver` | `testid` / `accessibilityIdentifier` | macOS HIG（VoiceOver、Dynamic Type、键盘快捷键） |
 | windows | 同 D1（Tauri） | 同上 | 同上（Fluent 语义映射） | 同上 | 同上 | 同上 + DPI 100–200% 截图 | `testid` / `AutomationProperties.AutomationId` | Fluent 2 + WCAG（Narrator、高对比度） |
 | linux | 同 D1（Tauri） | 同上 | 同上（GNOME 语义映射） | 同上 | 同上 | 同上 + 主题/深色模式 | `testid` / GTK accessible name | GNOME HIG（键盘导航、主题） |
-| android | **D2=A：React Native（默认，可改）** | `packages/ui-mobile`（共享） | Tonic 语义 → RN 主题（Material 3 映射） | RN 第三方库经适配器 | Tonic 风格自建 | `__UI_FLOW_STATE__` 注入 + Detox/Maestro、`adb` | `testID` / `testTag` | Material 3 可访问性（TalkBack、48dp、字体 200%） |
-| ios | 同 D2（React Native） | `packages/ui-mobile`（共享） | Tonic 语义 → RN 主题（HIG 映射） | 同上 | 同上 | 同上 + `xcrun simctl` | `testID` / `accessibilityIdentifier` | iOS HIG（VoiceOver、Dynamic Type、44pt、安全区） |
+| android | **D2=A：React Native（已确认）** | `packages/ui-mobile`（共享） | Tonic 语义 → RN 主题（Material 3 映射） | RN 第三方库经适配器 | Tonic 风格自建 | `__UI_FLOW_STATE__` 注入 + Detox/Maestro、`adb` | `testID` / `testTag` | Material 3 可访问性（TalkBack、48dp、字体 200%） |
+| ios | 同 D2（React Native · 已确认） | `packages/ui-mobile`（共享） | Tonic 语义 → RN 主题（HIG 映射） | 同上 | 同上 | 同上 + `xcrun simctl` | `testID` / `accessibilityIdentifier` | iOS HIG（VoiceOver、Dynamic Type、44pt、安全区） |
 
 规则：
 - 变体 ID `V<n>` 在 feature 内全局唯一，`platform` 字段区分平台；同一代码库服务多平台（如 RN 同时出 android/ios）可以，但**每个声明平台必须有独立的 V<n>、四态截图与审计报告**。

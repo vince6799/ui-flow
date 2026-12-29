@@ -80,3 +80,8 @@ th { background: #f9fafb; font-weight: 600; }
 .pending-tasks { margin-top: 16px; font-size: 12px; color: #6b7280; }
 .toast { position: fixed; bottom: 20px; right: 20px; background: #1f2937; color: #fff; padding: 10px 14px; border-radius: 4px; font-size: 13px; z-index: 20; max-width: 420px; }
 @media (max-width: 900px) { .layout { flex-direction: column; } .sidebar { width: auto; border-right: 0; border-bottom: 1px solid #d9dee6; } .actions-grid { grid-template-columns: 1fr; } }
+.preview-link { margin-top: 6px; font-size: 12.5px; }
+.preview-link a { color: #2f6fed; text-decoration: none; }
+.preview-link a:hover { text-decoration: underline; }
+.checklist-item { display: flex; gap: 6px; align-items: flex-start; padding: 2px 0; font-size: 13px; }
+.checklist-item input { margin-top: 2px; }

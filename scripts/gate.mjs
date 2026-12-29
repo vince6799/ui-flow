@@ -193,7 +193,7 @@ await run(async () => {
       const gate = await readGate(f);
       const briefFile = path.join(specDir(f), "brief.md");
       if (!isFile(briefFile)) fail(`缺少 ${rel(root, briefFile)}`);
-      const lint = await lintBrief(await readFile(briefFile, "utf8"), { feature: f });
+      const lint = await lintBrief(await readFile(briefFile, "utf8"), { feature: f, cfg });
       if (!lint.ok) fail(`brief.md 未通过 lint：\n  ${lint.errors.join("\n  ")}`);
       if (lint.stats.status !== "ready") fail(`brief.md status=${lint.stats.status}，必须为 ready 才能提交变体`);
 

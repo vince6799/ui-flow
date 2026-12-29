@@ -73,3 +73,17 @@ test("frontmatter 校验：feature 不一致、grill_rounds 超限、status 非 
   assert.equal(r.ok, true);
   assert.ok(r.warnings.some((w) => w.includes("status=grilling")));
 });
+
+test("非 web 平台技术栈未决策 → lint 报错并提示决策门（#1）", async () => {
+  const text = goodBrief("platform-demo", { platforms: ["macos"] });
+  let r = await lintBrief(text, { feature: "platform-demo", cfg: { platforms: { macos: {} } } });
+  assert.equal(r.ok, false);
+  assert.ok(r.errors.some((e) => e.includes("平台 macos 技术栈未决策") && e.includes("ui-flow.config.json#platforms.macos.stack")), r.errors.join("\n"));
+
+  r = await lintBrief(text, { feature: "platform-demo", cfg: { platforms: { macos: { stack: "tauri" } } } });
+  assert.equal(r.ok, true, r.errors.join("\n"));
+
+  // web 不需要 stack 决策
+  r = await lintBrief(goodBrief("platform-demo"), { feature: "platform-demo", cfg: { platforms: {} } });
+  assert.equal(r.ok, true, r.errors.join("\n"));
+});

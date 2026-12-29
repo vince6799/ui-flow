@@ -80,7 +80,7 @@ export function parseDecisions(sectionBody) {
 /**
  * @returns {{ok:boolean, errors:string[], warnings:string[], stats:object}}
  */
-export async function lintBrief(text, { feature = null } = {}) {
+export async function lintBrief(text, { feature = null, cfg = null } = {}) {
   const errors = [];
   const warnings = [];
   const { frontmatter, body } = parseFrontmatter(text);
@@ -96,6 +96,16 @@ export async function lintBrief(text, { feature = null } = {}) {
     const plats = frontmatter.platforms;
     if (Array.isArray(plats)) {
       if (new Set(plats).size !== plats.length) errors.push("frontmatter.platforms 存在重复平台");
+      // 非 web 平台必须先决策技术栈（ui-flow.config.json#platforms.<p>.stack，参见 M6 决策门）
+      if (cfg && cfg.platforms) {
+        for (const p of plats) {
+          if (p === "web") continue;
+          const stack = cfg.platforms[p]?.stack;
+          if (!stack || !String(stack).trim()) {
+            errors.push(`平台 ${p} 技术栈未决策：请先在 ui-flow.config.json#platforms.${p}.stack 配置（M6 决策门 D1/D2 拍板后写入），再接非 web 平台开发`);
+          }
+        }
+      }
     } else if (plats !== undefined) {
       errors.push(`frontmatter.platforms 必须是数组语法（如 platforms: [web] 或 platforms: [web, macos]），实际 ${JSON.stringify(plats)}`);
     }

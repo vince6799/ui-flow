@@ -55,7 +55,7 @@ await step("brief", async () => {
     const file = path.join(root, cfg.specsDir, f, "brief.md");
     if (!isFile(file)) continue;
     n++;
-    const r = await lintBrief(await readFile(file, "utf8"), { feature: f });
+    const r = await lintBrief(await readFile(file, "utf8"), { feature: f, cfg });
     violations.push(...r.errors.map((e) => `${cfg.specsDir}/${f}/brief.md: ${e}`));
   }
   return { ok: violations.length === 0, summary: `${n} 份 brief`, violations };

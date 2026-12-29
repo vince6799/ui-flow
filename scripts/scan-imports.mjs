@@ -51,12 +51,103 @@ function specifiersOf(content) {
   return out;
 }
 
-function nativeSpecifiersOf(content) {
+function nativeSpecifiersOf(content, patterns = null) {
   const out = new Set();
+  const list = Array.isArray(patterns) && patterns.length ? patterns : null;
+  if (list) {
+    for (const pat of list) {
+      let re;
+      try {
+        re = new RegExp(pat, "gm");
+      } catch {
+        continue;
+      }
+      let m;
+      while ((m = re.exec(content))) out.add(String(m[1] ?? m[0]).trim());
+    }
+    if (out.size) return out;
+  }
   let m;
   NATIVE_IMPORT_RE.lastIndex = 0;
   while ((m = NATIVE_IMPORT_RE.exec(content))) out.add(m[1]);
   return out;
+}
+
+/** 使用 ui-flow.config.json#platforms.<p>.importPatterns 提取导入（捕获组 1 为模块名）。 */
+export function specifiersByPatterns(content, patterns) {
+  const out = new Set();
+  if (!Array.isArray(patterns)) return out;
+  for (const pat of patterns) {
+    if (typeof pat !== "string" || !pat) continue;
+    let re;
+    try {
+      re = new RegExp(pat, "gm");
+    } catch {
+      continue;
+    }
+    let m;
+    while ((m = re.exec(content))) {
+      const s = String(m[1] ?? m[0] ?? "").trim();
+      if (s) out.add(s);
+    }
+  }
+  return out;
+}
+
+// ===== #3 UI 包内部导入隔离（仅特定目录可导入平台设计系统/第三方适配库） =====
+const PKG_IMPORT_RULES = [
+  {
+    pkg: "packages/ui",
+    groups: [
+      { globs: ["antd", "@ant-design/*", "@ant-design/cssinjs"], allowed: ["packages/ui/src/antd/"] },
+      { globs: ["tonic-ui", "@tonic-ui/*"], allowed: ["packages/ui/src/tonic/"] },
+      { globs: ["@ui-flow/ui-desktop", "@ui-flow/ui-mobile", "react-native", "@tauri-apps/api", "@tauri-apps/*"], allowed: [] },
+    ],
+  },
+  {
+    pkg: "packages/ui-desktop",
+    groups: [
+      { globs: ["@tauri-apps/api", "@tauri-apps/*"], allowed: ["packages/ui-desktop/src/adapters/"] },
+      { globs: ["react-native", "@ui-flow/ui-mobile"], allowed: [] },
+      { globs: ["antd", "@ant-design/*", "@tonic-ui/*", "tonic-ui"], allowed: [] },
+    ],
+  },
+  {
+    pkg: "packages/ui-mobile",
+    groups: [
+      { globs: ["@ui-flow/ui", "@ui-flow/ui-desktop", "antd", "@ant-design/*", "@tonic-ui/*", "tonic-ui"], allowed: [] },
+      { globs: ["react-native"], allowed: ["packages/ui-mobile/src/tonic/", "packages/ui-mobile/src/adapters/"] },
+      { globs: ["react-native-paper", "native-base"], allowed: ["packages/ui-mobile/src/adapters/"] },
+    ],
+  },
+];
+
+export async function scanPackageImports(root, cfg, violations = []) {
+  let scanned = 0;
+  for (const rule of PKG_IMPORT_RULES) {
+    const srcDir = path.join(root, rule.pkg, "src");
+    const files = await walk(srcDir, []);
+    for (const abs of files) {
+      const ext = path.extname(abs).toLowerCase();
+      if (!CODE_EXT.has(ext)) continue;
+      scanned++;
+      const relPath = toPosix(path.relative(root, abs));
+      const content = await readFile(abs, "utf8");
+      const lines = content.split("\n");
+      const specs = specifiersOf(content);
+      for (const spec of specs) {
+        const pkgName = packageName(spec);
+        for (const g of rule.groups) {
+          if (!matchAny(pkgName, g.globs) && !matchAny(spec, g.globs)) continue;
+          if (g.allowed.some((a) => relPath.startsWith(a))) continue;
+          const lineNo = lines.findIndex((l) => l.includes(`"${spec}"`) || l.includes(`'${spec}'`)) + 1;
+          const where = g.allowed.length ? `仅允许在 ${g.allowed.join(" / ")} 下导入` : "任何位置都禁止导入";
+          violations.push(`${relPath}:${lineNo || 1}: 包内越界导入 "${spec}"（${g.globs.join(", ")} ${where}）`);
+        }
+      }
+    }
+  }
+  return scanned;
 }
 
 /** 从路径推断平台：features/<f>/ui/<platform>/...；ui/_shared 返回 "shared"；其它返回 null */
@@ -117,13 +208,15 @@ export async function scanImports(root, cfg) {
     const platform = platformOfPath(relPath);
     const bannedList = bannedForPath(relPath, cfg);
     const banned = new Set();
+    const patterns = platform && platform !== "shared" ? cfg.platforms?.[platform]?.importPatterns : null;
+    const patternSpecs = specifiersByPatterns(content, patterns);
 
     if (isNative) {
-      for (const spec of nativeSpecifiersOf(content)) {
+      for (const spec of nativeSpecifiersOf(content, patterns)) {
         if (matchAny(spec, bannedList) || bannedList.some((b) => !b.includes("*") && spec.startsWith(b))) banned.add(spec);
       }
     } else {
-      for (const spec of specifiersOf(content)) {
+      for (const spec of new Set([...specifiersOf(content), ...patternSpecs])) {
         const pkg = packageName(spec);
         if (matchAny(pkg, bannedList) || matchAny(spec, bannedList)) banned.add(spec);
         // 深度导入：packages/ui*/src/...
@@ -133,7 +226,7 @@ export async function scanImports(root, cfg) {
     if (!banned.size) continue;
     lines.forEach((line, i) => {
       for (const spec of banned) {
-        const hit = isNative ? new RegExp(`^\\s*import\\s+${spec.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`).test(line) : line.includes(`"${spec}"`) || line.includes(`'${spec}'`);
+        const hit = isNative ? line.includes(spec) : line.includes(`"${spec}"`) || line.includes(`'${spec}'`);
         if (!hit) continue;
         const why = /packages\/ui(?:-desktop|-mobile)?\/src\//.test(spec)
           ? "深度导入，请改用包入口"
@@ -146,7 +239,8 @@ export async function scanImports(root, cfg) {
       }
     });
   }
-  return { ok: violations.length === 0, violations, scanned };
+  const pkgScanned = await scanPackageImports(root, cfg, violations);
+  return { ok: violations.length === 0, violations, scanned: scanned + pkgScanned };
 }
 
 const isMain = process.argv[1] && import.meta.url === new URL(`file://${path.resolve(process.argv[1])}`).href;

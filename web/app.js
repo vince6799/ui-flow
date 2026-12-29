@@ -189,13 +189,21 @@
           shots.appendChild(el("div", { class: "shot missing" }, el("span", { text: `${s}：截图缺失` })));
         }
       }
-      grid.appendChild(
-        el("div", { class: "variant-card" }, [
-          el("div", { class: "vtitle", text: `${v.id} · ${v.title} · ${v.platform}` }),
-          el("div", { class: "muted", text: v.path }),
-          shots,
-        ]),
-      );
+      const card = el("div", { class: "variant-card" }, [
+        el("div", { class: "vtitle", text: `${v.id} · ${v.title} · ${v.platform}` }),
+        el("div", { class: "muted", text: v.path }),
+        shots,
+      ]);
+      if (v.local_preview_base) {
+        const href = String(v.local_preview_base).replace("{state}", "success");
+        card.appendChild(
+          el("div", { class: "preview-link" }, [
+            el("a", { href, target: "_blank", rel: "noopener", text: "本地预览（success 态）" }),
+            el("span", { class: "muted", text: " 需本地 dev server 已启动" }),
+          ]),
+        );
+      }
+      grid.appendChild(card);
     }
     variantSection.appendChild(grid);
     box.appendChild(variantSection);
@@ -234,10 +242,38 @@
     // 人工审批面板
     box.appendChild(renderReviewPanel(d));
 
-    // 调子 / Brief / Checklist
+    // 调子 / Brief / Checklist（checklist 逐项交互展示，仅本地页面状态，不写回文件）
     box.appendChild(renderTextCard("Brief（brief.md）", d.brief));
     box.appendChild(renderTextCard("调子（design-direction.md）", d.designDirection));
-    box.appendChild(renderTextCard("验收清单（checklist.md）", d.checklist));
+    box.appendChild(renderChecklistCard(d.checklist));
+  }
+
+  function renderChecklistCard(text) {
+    const card = el("div", { class: "card" }, [el("h2", { text: "验收清单（checklist.md）" })]);
+    if (!text) {
+      card.appendChild(el("div", { class: "muted", text: "（文件不存在）" }));
+      return card;
+    }
+    card.appendChild(el("div", { class: "muted", text: "逐项展示：勾选仅本地页面状态，不写回 checklist.md；PASS/FAIL 由人工在审批时确认。" }));
+    let section = null;
+    const list = el("ul", { class: "checklist" });
+    for (const raw of text.split("\n")) {
+      const line = raw.trim();
+      const h = /^##\s+(.+)/.exec(line);
+      if (h) {
+        section = el("h3", { text: h[1] });
+        card.appendChild(section);
+        continue;
+      }
+      const item = /^- \[( |x|X)\]\s+(.+)/.exec(line);
+      if (item) {
+        const cb = el("input", { type: "checkbox" });
+        if (item[1].toLowerCase() === "x") cb.checked = true;
+        card.appendChild(el("label", { class: "checklist-item" }, [cb, " " + item[2]]));
+      }
+    }
+    void list;
+    return card;
   }
 
   function kv(k, v) {

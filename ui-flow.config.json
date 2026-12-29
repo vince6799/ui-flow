@@ -62,12 +62,12 @@
         "@ant-design/cssinjs"
       ],
       "importPatterns": [
-        "import",
-        "require",
-        "export"
+        "import\\s+[^;]*?\\s+from\\s+[\"']([^\"']+)[\"']",
+        "require\\(\\s*[\"']([^\"']+)[\"']\\s*\\)"
       ],
       "previewAdapter": "playwright",
-      "viewLockKey": "testid"
+      "viewLockKey": "testid",
+      "devUrl": "http://127.0.0.1:5173/?state={state}"
     },
     "macos": {
       "stack": "tauri",
@@ -82,10 +82,11 @@
         "@fluentui/*"
       ],
       "importPatterns": [
-        "import"
+        "import\\s+([A-Za-z0-9_.-]+)"
       ],
       "previewAdapter": "tauri-driver",
-      "viewLockKey": "accessibilityIdentifier"
+      "viewLockKey": "accessibilityIdentifier",
+      "devUrl": "http://127.0.0.1:5173/?state={state}"
     },
     "windows": {
       "stack": "tauri",
@@ -100,10 +101,11 @@
         "@fluentui/*"
       ],
       "importPatterns": [
-        "import"
+        "import\\s+([A-Za-z0-9_.-]+)"
       ],
       "previewAdapter": "tauri-driver",
-      "viewLockKey": "AutomationId"
+      "viewLockKey": "AutomationId",
+      "devUrl": "http://127.0.0.1:5173/?state={state}"
     },
     "linux": {
       "stack": "tauri",
@@ -118,10 +120,11 @@
         "gtk-*"
       ],
       "importPatterns": [
-        "import"
+        "import\\s+([A-Za-z0-9_.-]+)"
       ],
       "previewAdapter": "tauri-driver",
-      "viewLockKey": "testid"
+      "viewLockKey": "testid",
+      "devUrl": "http://127.0.0.1:5173/?state={state}"
     },
     "android": {
       "stack": "react-native",
@@ -136,11 +139,11 @@
         "native-base"
       ],
       "importPatterns": [
-        "import",
-        "require"
+        "import\\s+([A-Za-z0-9_.-]+)"
       ],
       "previewAdapter": "detox/android",
-      "viewLockKey": "testID"
+      "viewLockKey": "testID",
+      "devUrl": ""
     },
     "ios": {
       "stack": "react-native",
@@ -155,11 +158,11 @@
         "native-base"
       ],
       "importPatterns": [
-        "import",
-        "require"
+        "import\\s+([A-Za-z0-9_.-]+)"
       ],
       "previewAdapter": "detox/ios",
-      "viewLockKey": "testID"
+      "viewLockKey": "testID",
+      "devUrl": ""
     }
   }
 }

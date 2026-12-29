@@ -101,6 +101,7 @@ test("静态页面可访问（无需 token）且无外部依赖", async () => {
   assert.equal(r.status, 200);
   const js = await r.text();
   assert.ok(js.includes("human-reviewed") && js.includes("/api/features") && js.includes("X-CSRF-Token"));
+  assert.ok(js.includes("本地预览") && js.includes("renderChecklistCard") && js.includes("checklist-item"), "页面含本地预览链接与 checklist 逐项展示");
   r = await fetch(`${base}/styles.css`);
   assert.equal(r.status, 200);
   // 零新增依赖：package.json 无 dependencies；server.mjs 只 import node:* 与本地模块
@@ -139,6 +140,8 @@ test("API 鉴权：无/错 token 401；会话返回 csrf；features 列表与详
   assert.ok(d.auditReport && d.auditReport.blocker_count === 0);
   assert.equal(d.variants.length, 1);
   assert.deepEqual(Object.keys(d.variants[0].previewUrls).sort(), ["empty", "error", "loading", "success"]);
+  assert.equal(d.variants[0].local_preview_base, "http://127.0.0.1:5173/?state={state}");
+  assert.ok(d.checklist.includes("checklist") || d.checklist.length > 0);
   assert.ok(d.variants[0].previews_exist.success);
   assert.equal(d.checks.brief.ok, true);
   assert.equal(d.checks.design_direction.ok, true);

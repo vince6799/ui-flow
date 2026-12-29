@@ -28,7 +28,7 @@ let bad = 0;
 for (const file of files) {
   const inferred = path.basename(path.dirname(file));
   const feature = args.feature ?? (SLUG.test(inferred) ? inferred : null);
-  const result = await lintBrief(await readFile(file, "utf8"), { feature });
+  const result = await lintBrief(await readFile(file, "utf8"), { feature, cfg });
   const tag = rel(root, file);
   if (result.ok) {
     if (!args.quiet) {

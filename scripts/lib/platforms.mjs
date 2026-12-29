@@ -34,18 +34,20 @@ export function defaultPlatformConfig() {
     uiPackage: "@ui-flow/ui-desktop",
     tierDirs: { 1: "packages/ui-desktop/src/tonic", 2: "packages/ui-desktop/src/adapters", 3: "packages/ui-desktop/src/custom" },
     bannedImports: ["@tauri-apps/api", "@fluentui/*", "gtk-*", "svelte"],
-    importPatterns: ["import .* from ['\"]...['\"]", "use .*;"],
+    importPatterns: ["import\\s+([A-Za-z0-9_.-]+)"],
     previewAdapter: "tauri-driver",
     viewLockKey: "testid",
+    devUrl: "http://127.0.0.1:5173/?state={state}",
   };
   const mobile = {
     stack: "react-native",
     uiPackage: "@ui-flow/ui-mobile",
     tierDirs: { 1: "packages/ui-mobile/src/tonic", 2: "packages/ui-mobile/src/adapters", 3: "packages/ui-mobile/src/custom" },
     bannedImports: ["react-native-paper", "native-base", "@expo/vector-icons"],
-    importPatterns: ["import .* from ['\"]...['\"]", "require\\(['\"]...['\"]\\)"],
+    importPatterns: ["import\\s+([A-Za-z0-9_.-]+)"],
     previewAdapter: "detox",
     viewLockKey: "testID",
+    devUrl: "",
   };
   return {
     web: {
@@ -53,9 +55,10 @@ export function defaultPlatformConfig() {
       uiPackage: "@ui-flow/ui",
       tierDirs: { 1: "packages/ui/src/tonic", 2: "packages/ui/src/antd", 3: "packages/ui/src/custom" },
       bannedImports: ["antd", "@ant-design/*", "tonic-ui", "@tonic-ui/*", "@ant-design/cssinjs"],
-      importPatterns: ["import", "require", "export"],
+      importPatterns: ["import\\s+[^;]*?\\s+from\\s+[\"\']([^\"\']+)[\"\']", "require\\(\\s*[\"\']([^\"\']+)[\"\']\\s*\\)"],
       previewAdapter: "playwright",
       viewLockKey: "testid",
+      devUrl: "http://127.0.0.1:5173/?state={state}",
     },
     macos: { ...desktop, viewLockKey: "accessibilityIdentifier" },
     windows: { ...desktop, viewLockKey: "AutomationId" },

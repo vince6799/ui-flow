@@ -8,15 +8,25 @@
 | 项目 | 值 |
 |------|----|
 | 变体 ID | V_ |
+| 平台 | <platform>（web · macos · windows · linux · android · ios 之一） |
 | 变体路径 | features/{{feature}}/ui/<platform>/V_ |
 | 四态截图 | empty: 　loading: 　error: 　success: |
+| feature ADR | docs/adr/{{feature}}-NNNN-<slug>.md（proposed/accepted：____） |
+
+## 0.1 平台审批总览（D3=B 拆 feature 时逐个列出）
+
+| 平台 | feature 名 | 变体 | 审批状态（待人工） |
+|------|-----------|------|--------------------|
+| <platform> | {{feature}} | V_ | ☐ 待审批　☐ 已通过　☐ 打回 |
+
+已审批平台：　　待审批平台：
 
 ## 1. 验收标准逐项核对（来自 brief §4）
 
-| AC | 描述 | PASS/FAIL | 截图 | 备注 |
+| AC | 描述（按平台分组） | PASS/FAIL | 截图（previews/<platform>/） | 备注 |
 |----|------|-----------|------|------|
-| AC1 |  |  |  |  |
-| AC2 |  |  |  |  |
+| AC1 | <platform>: |  |  |  |
+| AC2 | <platform>: |  |  |  |
 
 ## 2. 四态覆盖
 

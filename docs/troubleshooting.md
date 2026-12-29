@@ -254,6 +254,8 @@ CI 的 `Agent shims in sync` 步骤即 `node scripts/sync-agents.mjs --check`，
 | `[ADR] 架构性变更缺少 ADR` | 改了 `scripts/lib/**`、`specs/_schemas/**`、`skills/**` 等受保护路径但同批无 `docs/adr/<feature>-NNNN-*.md` | 写 ADR（Proposed）并随 PR 提交；或 PR 加 `adr-not-needed` 标签并在 PR 描述说明理由 |
 | `feature x 缺少 ADR`（ready/check） | feature 没有 `docs/adr/x-NNNN-*.md` | 由 brief-griller 起草（或手写）`docs/adr/x-0001-<slug>.md`（status proposed）；编号前缀必须是 feature 名 |
 | `FEATURE_ADR_NOT_ACCEPTED`（approve） | feature ADR 仍为 proposed | 人工审阅后执行 `node scripts/check-adr.mjs --accept x-0001 --by <姓名>`（Agent 不得代劳）；全部 ADR accepted 后再 approve |
+| `DESIGN_CONTRACT`（approve） | 审批前复检 `design-direction.md` 未通过契约 | 让 design-director 重新生成并过 `skill-output-check.mjs design-direction` |
+| `PLATFORM_NOT_ENABLED`（approve） | gate 的 platforms 中存在未启用平台 | 由用户确认后 `ui-flow platforms add` → `start` 后再 approve |
 | `ADR_NOT_PROPOSED`（accept） | ADR 已是 accepted/rejected 等 | 仅 proposed 可 accept；已 accepted 无需重复 |
 | `AGENT_NAME_REJECTED`（accept） | `--by` 填了 Agent 名 | 填真实人工姓名；Accepted 必须由人设置 |
 | `「accept ...」必须由人工执行` | 非 TTY 且未设 `UI_FLOW_HUMAN_CONFIRM=yes` | 在终端交互运行（输入 yes），或由人工显式设置环境变量 |

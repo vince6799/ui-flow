@@ -32,10 +32,11 @@ node scripts/server.mjs            # 等价（已克隆工具包时）
 |------|------|
 | 首页 Feature 列表 | `state` 徽标 · `platforms` · `已批 Vn` · `N blocker` · 待确认平台任务（`platformTasks` pending） |
 | 变体与四态截图 | 每个变体（`id · title · platform`）展示 empty / loading / error / success 四态截图缩略图，点击新标签打开大图并排对照；截图缺失会标红提示 |
+| 本地预览入口 | 若 `ui-flow.config.json#platforms.<p>.devUrl` 配置了dev server 地址模板（默认 web/桌面 `http://127.0.0.1:5173/?state={state}`），变体卡片显示「本地预览（success 态）」链接（需本地 dev server 已启动） |
 | 审计报告 | blocker 横幅（0 则显示通过）· `items[]` 表（ID/严重级/分类/testid/发现/建议）· `checks[]` 逐项结果 · baseline/variant/时间 |
 | 契约状态 | `brief` / `design-direction` / `audit-report` 三项契约是否通过 |
 | 人工审批面板 | **Approve**：选变体、备注、有 blocker 时必须填豁免原因（≥8 字）、勾选「我已人工审阅」；**Reject**：原因（≥8 字）、可选变体、可选 `--purge`、勾选「我已人工审阅」。提交后实时刷新 `gate.json` 与列表 |
-| 原文阅读 | `brief.md` · `design-direction.md` · `checklist.md` 内容只读展示 |
+| 原文阅读 | `brief.md` · `design-direction.md` 只读展示；`checklist.md` **逐项展示**（复选框仅页面本地状态，不写回文件；PASS/FAIL 由人在审批时确认） |
 
 **只做「读 + 审批写」**：页面不提供修改业务代码、组件、`tokens`、brief、跳过门禁的入口。
 

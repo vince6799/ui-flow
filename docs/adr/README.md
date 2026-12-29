@@ -68,6 +68,7 @@ node scripts/check-adr.mjs --label adr-not-needed   # 放行非架构性 PR（�
 |------|------|------|------|------|------|
 | adr-0001 | ADR 编号使用 feature 前缀防冲突（<feature>-<NNNN>） | accepted | 2025-01-04 | M11 | [adr-0001-feature-prefixed-adr-ids.md](adr-0001-feature-prefixed-adr-ids.md) |
 | adr-0002 | ui-flow 工作流开发过程也必须遵循 ADR（feature ADR） | accepted | 2025-01-04 | M11, v2.3 扩展 | [adr-0002-workflow-feature-adr.md](adr-0002-workflow-feature-adr.md) |
+| adr-0003 | 补齐工作流校验缺口：栈决策 lint、importPatterns、包内导入隔离、approve 复检与门户展示 | accepted | 2025-01-04 | M7, M8, M10, v2.4.1 | [adr-0003-gap-closure-hardening.md](adr-0003-gap-closure-hardening.md) |
 | contracts-0001 | 输出契约（design-direction / audit-report）与 waiver | accepted | 2025-01-03 | v1.1, M1, M2 | [contracts-0001-output-contracts-design-direction-and-audit.md](contracts-0001-output-contracts-design-direction-and-audit.md) |
 | gate-0001 | 门禁状态机与目录边界规则 | accepted | 2025-01-03 | M1, M3, M4, M5 | [gate-0001-state-machine-and-boundaries.md](gate-0001-state-machine-and-boundaries.md) |
 | init-0001 | 全局安装 init 与平台启用/待办任务 | accepted | 2025-01-03 | M5, v1.1, M6 | [init-0001-global-init-and-platform-credentialing.md](init-0001-global-init-and-platform-credentialing.md) |

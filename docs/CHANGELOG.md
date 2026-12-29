@@ -12,6 +12,18 @@
 
 ---
 
+## 2.4.1 — 2025-01（补齐验证缺口 + 决策确认 + PLAN 收尾）
+
+- **#1 brief-lint 平台栈决策校验**：非 web 平台若 `ui-flow.config.json#platforms.<p>.stack` 为空 → lint 报错并提示 M6 决策门；`gate ready` / `ui-flow-check` / `brief-lint` CLI 均传入 cfg 校验。
+- **#2 `importPatterns` 生效**：`scan-imports.mjs` 读取 `platforms.<p>.importPatterns`（捕获组 1 为模块名）用于原生与平台文件导入提取；默认配置改为真实正则（web JS 模式、desktop/mobile `import\s+...`）；越界行定位不再硬编码 `import` 关键字（支持 `use ...` 等自定义模式）。
+- **#3 UI 包内部导入隔离扫描**：`scanImports` 新增 `scanPackageImports` 扫描 `packages/ui(-desktop|-mobile)/src/**`：`ui-desktop` 的 `@tauri-apps/api` 仅 `src/adapters/`、`ui` 的 `antd` 仅 `src/antd/` 且 `@tonic-ui/*` 仅 `src/tonic/`、`ui-mobile` 的 `react-native` 仅 `src/tonic|adapters/`、第三方 RN 适配库仅 `src/adapters/`；跨平台 UI 包互斥。
+- **#5 approve 写入前复检**：`approveFeature` 新增 `design-direction` 契约复检（`DESIGN_CONTRACT`）与 `gate.platforms ⊆ enabledPlatforms` 复检（`PLATFORM_NOT_ENABLED`），与 audit 契约、feature ADR accepted、`--platform` 一致、Agent 名黑名单并列；CLI 与 Web 门户共用。
+- **#6 Web 门户补齐**：`platforms.<p>.devUrl` 默认（web/桌面 `http://127.0.0.1:5173/?state={state}`）；详情 API 变体返回 `local_preview_base`；页面变体卡片增加「本地预览（success 态）」链接；`checklist.md` 改为逐项复选框展示（本地页面状态，不写回文件）。
+- **#7 checklist 模板按平台分组**：`specs/_templates/checklist.md` 增加「平台审批总览」表（平台/feature/变体/待人工审批状态 + 已审批/待审批平台）、AC 表平台列与 feature ADR 行。
+- **#8 最小可测**：`tests/server.test.mjs` 增加本地预览字段/checklist 静态断言。
+- **#10/#11 文档与决策**：`docs/PLAN.md` 清理“仅规划/未实施/待完成”陈旧措辞与 M6 标题；**D2=A React Native / D4=A 本地截图提交已由用户确认保持默认**；新增「后续可选（需环境）」小节记录真实截图执行、原生编译/tsc、浏览器 E2E。
+- 测试：`tests/brief-lint.test.mjs` +1、`tests/platforms-multi.test.mjs` +2（importPatterns/包内隔离、approve 复检）；总计 89 个用例。
+
 ## 2.4.0 — 2025-01（工作流全过程遵循 ADR —— feature ADR）
 
 - **工作流 feature ADR**：业务功能开发过程同样遵循 ADR —— 在 `docs/adr/<feature>-NNNN-<slug>.md` 记录架构/设计决策，**编号前缀 = 具体 feature 名**（feature 内序号连续；工具包主题前缀如 `gate-` 同样支持）。见 ADR `adr-0002`。

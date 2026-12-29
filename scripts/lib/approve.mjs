@@ -3,7 +3,7 @@
 
 import { readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { checkAuditReportFile } from "./contracts.mjs";
+import { checkAuditReportFile, checkDesignDirectionFile } from "./contracts.mjs";
 import { checkFeatureAdrGate } from "./adr.mjs";
 import { GateError, nowIso, transition } from "./state-machine.mjs";
 import { isFile, rel } from "./paths.mjs";
@@ -81,6 +81,17 @@ export function statusOfError(e) {
 export async function approveFeature(root, cfg, feature, opts = {}) {
   const { variant_id, by, checklist_ref, comment, waiveAuditReason, source = "cli", confirm, now, platform } = opts;
   const gate = await readGateFile(root, cfg, feature);
+
+  // 复跑契约：design-direction 契约 + gate 平台均已启用（写保护：审批不得绕过任何前置契约）
+  const dd = await checkDesignDirectionFile(root, feature, cfg);
+  if (!dd.ok) {
+    throw new ActionError("DESIGN_CONTRACT", `design-direction.md 未通过契约：\n  ${dd.errors.join("\n  ")}`, 400);
+  }
+  const enabled = Array.isArray(cfg.enabledPlatforms) && cfg.enabledPlatforms.length ? cfg.enabledPlatforms : ["web"];
+  const missingPlat = (gate.platforms ?? []).filter((p) => !enabled.includes(p));
+  if (missingPlat.length) {
+    throw new ActionError("PLATFORM_NOT_ENABLED", `平台未在本仓库启用：${missingPlat.join(", ")}\n先运行：ui-flow platforms add ${missingPlat.join(",")} → 用户确认后 ui-flow platforms start ${missingPlat.join(",")}`, 400);
+  }
 
   const audit = await checkAuditReportFile(root, feature, cfg);
   if (!audit.ok) {

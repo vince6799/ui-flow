@@ -162,6 +162,7 @@ async function featureDetail(root, cfg, feature) {
     checks,
     variants: (gate.variants ?? []).map((v) => ({
       ...v,
+      local_preview_base: cfg.platforms?.[v.platform]?.devUrl || null,
       previewUrls: Object.fromEntries(Object.entries(v.four_states ?? {}).map(([state]) => [state, previewUrl(feature, v.four_states[state])])),
       previews_exist: Object.fromEntries(Object.entries(v.four_states ?? {}).map(([state, p]) => [state, isFile(path.join(root, p))])),
     })),

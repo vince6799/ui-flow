@@ -8,6 +8,7 @@ import { makeFixture, write, gate, writeVariants, writeDesignDirection, writeAud
 import { scanImports } from "../scripts/scan-imports.mjs";
 import { checkPreviews, previewPlan, previewAdapterOf } from "../scripts/capture-previews.mjs";
 import { validateAuditReport } from "../scripts/lib/contracts.mjs";
+import { writeFile, mkdir } from "node:fs/promises";
 import { loadConfig } from "../scripts/lib/config.mjs";
 import { addPlatforms, startPlatforms } from "../scripts/platforms.mjs";
 
@@ -149,4 +150,80 @@ test("gate approve --platform：必须与变体平台一致；一致时正常通
   const g = JSON.parse(readFileSync(path.join(root, "specs/plat-approve/gate.json"), "utf8"));
   assert.equal(g.state, "ui_approved");
   assert.equal(g.approvals[0].platform, "web");
+});
+
+test("scan-imports：读取 platforms.<p>.importPatterns；UI 包内部导入隔离（仅允许目录可导入平台库）（#2/#3）", async () => {
+  // #2 importPatterns：自定义 android 模式捕获 `use koin.core` 并因 bannedImports 拦截
+  await write(path.join(root, "features/pat/ui/android/V1/A.kt"), "package demo\nuse koin.core\n");
+  const cfgPat = structuredClone(cfg);
+  cfgPat.platforms.android.importPatterns = ["use\\s+([A-Za-z0-9_.-]+)"];
+  cfgPat.platforms.android.bannedImports = [...cfgPat.platforms.android.bannedImports, "koin"];
+  let r = await scanImports(root, cfgPat);
+  assert.ok(r.violations.some((v) => v.includes("A.kt") && v.includes("koin.core")), r.violations.join("\n"));
+  // 默认配置（无 koin pattern / banned）不报
+  r = await scanImports(root, cfg);
+  assert.equal(r.violations.some((v) => v.includes("A.kt")), false, r.violations.join("\n"));
+  await rm(path.join(root, "features/pat"), { recursive: true, force: true });
+
+  // #3 包内导入隔离
+  await write(path.join(root, "packages/ui-desktop/src/tonic/bad-api.ts"), `import { getCurrentWindow } from "@tauri-apps/api/window";\nexport const x = getCurrentWindow;\n`);
+  await write(path.join(root, "packages/ui-desktop/src/adapters/ok-adapter.ts"), `import { setWindowTitle } from "@tauri-apps/api/window";\nexport const y = setWindowTitle;\n`);
+  await write(path.join(root, "packages/ui/src/tonic/bad-antd.ts"), `import { Table } from "antd";\nexport const z = Table;\n`);
+  await write(path.join(root, "packages/ui/src/antd/ok-antd.ts"), `import { Table } from "antd";\nexport const w = Table;\n`);
+  await write(path.join(root, "packages/ui-mobile/src/custom/bad-rn.ts"), `import { View } from "react-native";\nexport const v = View;\n`);
+  await write(path.join(root, "packages/ui-mobile/src/tonic/ok-rn.ts"), `import { View } from "react-native";\nexport const u = View;\n`);
+  r = await scanImports(root, cfg);
+  const j = r.violations.join("\n");
+  assert.ok(j.includes("packages/ui-desktop/src/tonic/bad-api.ts") && j.includes("包内越界导入") && j.includes("@tauri-apps/api"), j);
+  assert.ok(j.includes("packages/ui/src/tonic/bad-antd.ts") && j.includes("antd"), j);
+  assert.ok(j.includes("packages/ui-mobile/src/custom/bad-rn.ts") && j.includes("react-native"), j);
+  assert.ok(!j.includes("ok-adapter.ts"), "adapters 可导入 @tauri-apps/api");
+  assert.ok(!j.includes("ok-antd.ts"), "antd/ 可导入 antd");
+  assert.ok(!j.includes("ok-rn.ts"), "mobile tonic/ 可导入 react-native");
+  for (const f of [
+    "packages/ui-desktop/src/tonic/bad-api.ts", "packages/ui-desktop/src/adapters/ok-adapter.ts",
+    "packages/ui/src/tonic/bad-antd.ts", "packages/ui/src/antd/ok-antd.ts",
+    "packages/ui-mobile/src/custom/bad-rn.ts", "packages/ui-mobile/src/tonic/ok-rn.ts",
+  ]) await rm(path.join(root, f));
+});
+
+test("approve 写入前复检：design-direction 契约与 gate 平台已启用（#5）", async () => {
+  // design-direction 破坏复检
+  await write(path.join(root, "specs/recheck-dd/brief.md"), goodBrief("recheck-dd"));
+  gate(["init", "--feature", "recheck-dd"], { root });
+  await writeDesignDirection(root, "recheck-dd");
+  await writeAuditReport(root, "recheck-dd", "V1");
+  await writeVariants(root, "recheck-dd", { id: "V1", platform: "web" });
+  assert.equal(gate(["ready", "--feature", "recheck-dd", "--variants", "specs/recheck-dd/variants.json"], { root }).status, 0);
+  await write(path.join(root, "specs/recheck-dd/design-direction.md"), "---\nskill: design-director\nfeature: recheck-dd\nupdated: 2025-01-01\n---\n# bad\n");
+  let r = gate(["approve", "--feature", "recheck-dd", "--by", "张三", "--variant", "V1"], { root, ...HUMAN });
+  assert.notEqual(r.status, 0);
+  assert.ok(r.stderr.includes("DESIGN_CONTRACT") && r.stderr.includes("design-direction.md 未通过契约"), r.stderr);
+  await writeDesignDirection(root, "recheck-dd");
+
+  // 平台复检：先启用 macos 准备双平台 ready，再取消启用 → approve 被拦
+  await addPlatforms(root, "macos");
+  await startPlatforms(root, "macos");
+  await write(path.join(root, "specs/recheck-plat/brief.md"), goodBrief("recheck-plat", { platforms: ["web", "macos"] }));
+  gate(["init", "--feature", "recheck-plat"], { root });
+  await writeDesignDirection(root, "recheck-plat");
+  await writeAuditReport(root, "recheck-plat", "V1");
+  await writeVariants(root, "recheck-plat", { id: "V1", platform: "web" });
+  await writeVariants(root, "recheck-plat", { id: "V2", platform: "macos", append: true });
+  assert.equal(gate(["ready", "--feature", "recheck-plat", "--variants", "specs/recheck-plat/variants.json"], { root }).status, 0);
+  const cfgFile = path.join(root, "ui-flow.config.json");
+  const saved = readFileSync(cfgFile, "utf8");
+  const rawCfg = JSON.parse(saved);
+  rawCfg.enabledPlatforms = ["web", "android"];
+  await writeFile(cfgFile, JSON.stringify(rawCfg, null, 2));
+  r = gate(["approve", "--feature", "recheck-plat", "--by", "张三", "--variant", "V1"], { root, ...HUMAN });
+  assert.notEqual(r.status, 0);
+  assert.ok(r.stderr.includes("PLATFORM_NOT_ENABLED") && r.stderr.includes("macos"), r.stderr);
+  await writeFile(cfgFile, saved);
+
+  // 恢复后两 feature 均可 approve
+  r = gate(["approve", "--feature", "recheck-dd", "--by", "张三", "--variant", "V1"], { root, ...HUMAN });
+  assert.equal(r.status, 0, r.stderr);
+  r = gate(["approve", "--feature", "recheck-plat", "--by", "张三", "--variant", "V1"], { root, ...HUMAN });
+  assert.equal(r.status, 0, r.stderr);
 });

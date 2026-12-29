@@ -86,6 +86,10 @@ CREATE TABLE IF NOT EXISTS tasks (
   depends_on TEXT NOT NULL DEFAULT '[]',
   files TEXT NOT NULL DEFAULT '[]',
   allowed_commands TEXT NOT NULL DEFAULT '[]',
+  requirement_id TEXT,
+  plan_id TEXT,
+  tdd INTEGER NOT NULL DEFAULT 0,
+  test_command TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -169,8 +173,14 @@ def connect(data_dir: str | Path | None = None) -> sqlite3.Connection:
 MIGRATIONS = [
     ("tasks", "prompt", "TEXT NOT NULL DEFAULT ''"),
     ("tasks", "allowed_commands", "TEXT NOT NULL DEFAULT '[]'"),
+    ("tasks", "requirement_id", "TEXT"),
+    ("tasks", "plan_id", "TEXT"),
+    ("tasks", "tdd", "INTEGER NOT NULL DEFAULT 0"),
+    ("tasks", "test_command", "TEXT"),
     ("task_runs", "commit_sha", "TEXT"),
     ("task_runs", "output", "TEXT"),
+    ("task_runs", "red_tests", "TEXT"),
+    ("task_runs", "green_tests", "TEXT"),
     ("requirements", "content", "TEXT NOT NULL DEFAULT ''"),
     ("requirements", "stage", "TEXT NOT NULL DEFAULT 'intake'"),
     ("requirements", "research_path", "TEXT"),

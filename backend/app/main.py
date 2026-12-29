@@ -19,6 +19,7 @@ from .errors import AppError
 from .profiles import add_profile, check_profile, get_settings, list_profiles, update_settings
 from .projects import check_project, create_project, get_project, list_projects
 from .tasks import create_task, get_task, list_task_runs, list_tasks, run_task
+from . import build as bd
 from . import full_dev as fd
 
 
@@ -95,6 +96,8 @@ class SpecReviewConfirmIn(BaseModel):
 class HumanActionIn(BaseModel):
     by: str
     confirm: Optional[str] = None
+    waive_unresolved: bool = False
+    note: Optional[str] = None
 
 
 def create_app(data_dir: str | None = None, token: str | None = None) -> FastAPI:
@@ -268,6 +271,38 @@ def create_app(data_dir: str | None = None, token: str | None = None) -> FastAPI
     @router.post("/requirements/{requirement_id}/spec/approve")
     def spec_approve(requirement_id: str, body: HumanActionIn):
         return {"ok": True, **fd.approve_spec(resolved_dir, requirement_id, body.model_dump())}
+
+    @router.post("/requirements/{requirement_id}/build/plan")
+    def build_plan(requirement_id: str):
+        return {"ok": True, **bd.generate_coding_plan(resolved_dir, requirement_id)}
+
+    @router.post("/requirements/{requirement_id}/build/start")
+    def build_start(requirement_id: str):
+        return {"ok": True, **bd.start_build(resolved_dir, requirement_id)}
+
+    @router.get("/requirements/{requirement_id}/build")
+    def build_get(requirement_id: str):
+        return {"ok": True, **bd.get_build(resolved_dir, requirement_id)}
+
+    @router.get("/requirements/{requirement_id}/code-review")
+    def code_review_get(requirement_id: str):
+        return {"ok": True, **bd.get_code_reviews(resolved_dir, requirement_id)}
+
+    @router.post("/requirements/{requirement_id}/code-review")
+    def code_review_run(requirement_id: str):
+        return {"ok": True, **bd.code_review(resolved_dir, requirement_id)}
+
+    @router.post("/requirements/{requirement_id}/code-review/fix")
+    def code_review_fix(requirement_id: str):
+        return {"ok": True, **bd.fix_code_review(resolved_dir, requirement_id)}
+
+    @router.post("/requirements/{requirement_id}/report")
+    def report_generate(requirement_id: str):
+        return {"ok": True, **bd.generate_report(resolved_dir, requirement_id)}
+
+    @router.post("/requirements/{requirement_id}/accept")
+    def requirement_accept(requirement_id: str, body: HumanActionIn):
+        return {"ok": True, **bd.accept_requirement(resolved_dir, requirement_id, body.model_dump())}
 
     @router.get("/settings/llm-profiles")
     def profiles_list():

@@ -131,3 +131,29 @@ API（token+CSRF）：
 | POST | `/api/requirements/{rid}/spec/approve` | **S7 人工 Spec Approve** `{by, confirm}`：仅 human、禁止 Agent 名、需 stage=human_spec_review 且 `stale=false`；锁定 `spec_approved_at` / `spec_version`，stage=spec_approved |
 
 人工动作（next-decision / classify confirm / approve）统一使用 `confirm:"human-reviewed"` + 人工姓名 + Agent 名黑名单（`AGENT_NAME_REJECTED`）。测试：`backend/tests/test_m14_2.py` 3 例（Spec→自动 Review blocker→fix→clean→spec-only 修订→approve；adr-impacting 回 ADR 重开+下游 stale 再走通；3 轮 blocker 升级+非法 findings 502）；后端合计 21 passed。
+
+## M14.3 新增：D TDD Build → Code Review↔修复 → 开发报告 → 人工验收（S8–S10）
+
+阶段流转：`spec_approved → coding_plan_ready → building → build_failed | code_review → code_fix_required ⇄ code_review → code_review_escalated | report_ready → report_generated → accepted`。
+
+**依赖**：新增 `pyyaml`（`backend/requirements.txt`）。
+
+**Coding Plan（`docs/coding-plan/<rid>.md`）**：Markdown 内含唯一 ```yaml 代码块，`tasks: [{id,title,prompt,depends_on,files,acceptance,test_command,allowed_commands}]`；解析校验字段、task id、依赖存在性/无环、`test_command` 必须落在 `allowed_commands` 前缀白名单内，否则 502 `CODING_PLAN_INVALID`。
+
+**TDD 执行器（`tasks.run_tdd_task`，Task 带 `tdd=1`/`test_command`/`requirement_id`/`plan_id`）**：
+- RED 阶段：全新 Agent 会话仅写测试 → 直接运行 `test_command`：必须**失败**且至少新增/修改测试文件 → 提交 `task <id>: red tests`（commit sha）；失败门禁：`TDD_RED_NOT_FAILING` / `TDD_NO_TESTS` / `TDD_RED_AGENT_FAILED`。
+- GREEN 阶段：RED 变更文件**冻结**（从 `files` 白名单剔除，试图改写触发 `sandbox.violation`），仅实现功能 → 重跑 `test_command` 必须 **exit 0 全绿** → 提交 `task <id>: implement`；失败门禁：`TDD_GREEN_FAILED` / `TDD_NO_IMPL_FILES` / `TDD_GREEN_AGENT_FAILED`。
+- 机读证据 `task_runs.red_tests/green_tests` JSON：`{ok, exit_code, output, commit, files, at}`；`commit_sha` 为 green commit。
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| POST | `/api/requirements/{rid}/build/plan` | S8 LLM 生成/解析 Coding Plan（需 `spec_approved`）→ `stage=coding_plan_ready` |
+| POST | `/api/requirements/{rid}/build/start` | 按依赖图创建 TDD tasks 并同步调度；全部 succeeded → `code_review`，否则 `build_failed`（无计划/阶段错 400） |
+| GET | `/api/requirements/{rid}/build` | 计划路径 + tasks（含 runs 的 red/green 证据） |
+| POST | `/api/requirements/{rid}/code-review` | S9 全新 Review Sub-Agent（独立会话）评审代码/测试/安全 → `docs/review/code-r<N>.json`；无 blocker → `report_ready`；有 blocker → `code_fix_required`；第 3 轮仍 blocker → `code_review_escalated`；非法 findings → 502 `CODE_REVIEW_INVALID` |
+| POST | `/api/requirements/{rid}/code-review/fix` | S9 修复：对每个 succeeded task 以冻结测试文件白名单修实现 → **修后重跑测试必须全绿**并提交 `fix code review round N`；测试失败 `CODE_FIX_TESTS_FAILED`；成功回 `code_review` |
+| GET | `/api/requirements/{rid}/code-review` | Code Review 轮次/findings/blocker |
+| POST | `/api/requirements/{rid}/report` | S10 生成 `docs/reports/<rid>.md`：概览/Spec/ADR 表/Spec Review/任务与提交（TDD）/Code Review/测试结果/**Unresolved Issues 表**；允许 `report_ready`、`code_review_escalated`、`build_failed`；`stage=report_generated` |
+| POST | `/api/requirements/{rid}/accept` | **人工最终验收** `{by, confirm, note?, waive_unresolved?}`：仅 human+confirm；存在 unresolved 必须 `waive_unresolved=true` 否则 400 `UNRESOLVED_ISSUES`；写 `decisions(kind=final_acceptance)`，`stage=accepted` |
+
+测试 `backend/tests/test_m14_3.py` 5 例：全链路（plan→TDD red/green 证据+分支提交→code review blocker→fix 重测绿→review clean→报告→人工验收）；red 未失败 `TDD_RED_NOT_FAILING`；green 失败/冻结测试改写触发违规+`TDD_GREEN_FAILED`；3 轮 blocker 升级+报告 unresolved+验收需 waive；Coding Plan 校验规则（缺 yaml/环/缺依赖/命令白名单/DAG 合法）。后端合计 26 passed。

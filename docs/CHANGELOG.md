@@ -6,6 +6,13 @@
 - 拍板：仓库内 `ui-flow` 演进为「平台 + Workflow Packs」；技术栈 A（Python 3.12 + FastAPI + React/Vite + SQLite 平台内核；Node `scripts/` 保留为 `ui-flow pack` runtime）；M12 前端并入 M15.1。
 - `adr-0005` `supersedes: [toolkit-0001, portal-0001]`（旧 ADR superseded，双向校验通过）；`portal-0002` 补记 M12（accepted）；PLAN 重排为 M13/M14/M15，补 S6 归类机制与 TDD 机读证据、验收 #26；CI 新增 push-to-main 边界/ADR 兜底；发布 2.6.0（M12 后端）。
 
+### M14.3 full-dev S8–S10：TDD Build / Code Review↔修复 / 开发报告 / 人工最终验收（`backend/`）
+- 新增 `backend/app/build.py`：Coding Plan Markdown+YAML 解析校验（字段/依赖存在/无环/`test_command` 前缀白名单）、`generate_coding_plan`、`start_build`（依赖图创建 TDD tasks 调 TaskScheduler）、`get_build`；`code_review`（全新 Sub-Agent、`docs/review/code-r<N>.json`、≤3 轮、第 3 轮 blocker 升级 `code_review_escalated`、非法 502 `CODE_REVIEW_INVALID`）、`fix_code_review`（冻结 RED 测试文件、修后必须重跑测试全绿并提交 fix commit、`CODE_FIX_TESTS_FAILED`）、`get_code_reviews`；`generate_report`（`docs/reports/<rid>.md` 含概览/ADR/Spec Review/任务提交/TDD 证据/Code Review/测试结果/Unresolved Issues 表，支持 report_ready/升级/build_failed）、`accept_requirement`（人工 confirm+姓名+Agent 名拒绝；unresolved 需 `waive_unresolved=true`；`final_acceptance` decision）。
+- `tasks.py`：新增 `run_tdd_task`（RED 仅写测试→测试必须失败→提交 red；GREEN 冻结测试→实现→测试 exit 0 全绿→提交 green；`red_tests/green_tests` 机读 JSON 证据，失败码 `TDD_RED_NOT_FAILING/TDD_NO_TESTS/TDD_GREEN_FAILED/TDD_NO_IMPL_FILES` 等）；TaskScheduler 自动按 `tdd` 分发；`create_task` 支持 `requirement_id/plan_id/tdd/test_command`。
+- `db.py`：tasks 新增 `requirement_id/plan_id/tdd/test_command` 列+迁移；task_runs `red_tests/green_tests` 迁移补全。
+- API：`POST /api/requirements/:rid/build/plan|build/start`、`GET .../build`、`GET/POST .../code-review`、`POST .../code-review/fix`、`POST .../report`、`POST .../accept`；`pyyaml` 依赖。
+- 测试 `backend/tests/test_m14_3.py` 5 例（全链路 TDD+code review+fix+报告+验收；RED 未失败门禁；GREEN 失败与测试冻结；3 轮 blocker 升级+报告 unresolved+waive 验收；Coding Plan 校验）；后端合计 26 passed。
+
 ### M14.2 full-dev S4–S7：Spec / 自动 Review↔修复 / 人工 Review 归类 / 人工 Spec Approve（`backend/`）
 - `full_dev.py`：`confirm_next_decision`（人工，decisions.next_decision）、`generate_spec`（PRD/HLD/LLD Markdown → `docs/spec/<rid>.md`，version 递增、`stale=0`、要求 next_decision）、`auto_review_spec`（结构化 findings JSON → `docs/review/spec-r<N>.json`；≤3 轮，无 blocker → human_spec_review，有 blocker → spec_fix_required，第 3 轮仍 blocker → auto_review_escalated；非法 findings → 502）、`fix_spec`（版本递增、回 auto_review_spec）、`request_human_spec_review`（Agent 归类建议 adr-impacting/spec-only + 理由 → `docs/review/human-spec-r<N>.md`）、`confirm_human_spec_review`（**人工确认**；spec-only → LLM 修订 Spec 重走；adr-impacting → ADR 重开 Proposed（DB+文件）、清空 adr/spec 审批时间、`stale=1`、`downstream.stale` 事件）、`approve_spec`（仅人工，stale 拒绝，锁定 spec_approved_at/version）、`get_spec`。
 - `db.py`：`decisions.requirement_id` 列+迁移。

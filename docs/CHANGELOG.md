@@ -12,6 +12,15 @@
 
 ---
 
+## 2.5.0 — 2025-01（PLAN §5.1 完成：平台验证 · 截图真实执行 · 浏览器 E2E）
+
+- **`scripts/verify-platforms.mjs`**（`ui-flow-verify` / `npm run verify:platforms`）：静态检查（tiers/imports/tokens/包结构）+ 有 tsc 时对 `packages/ui*` 三包 `tsc --noEmit`（新增 `packages/types/peers.d.ts` 最小 peer 类型 shim，tsconfig 去掉 `"types": ["react"]`；`init` OWNED 安装 `packages/types`）+ 工具链矩阵（tsc/cargo/rustc/tauri/gradle/adb/xcrun/xcodebuild）+ `--run-build` 执行 `platforms.<p>.verifyCommand`（`--require-build` 强制），`--json` 机读。
+- **真实缺陷修复（首次跑 tsc 发现）**：`packages/ui/src/custom/empty-state/EmptyState.tsx` 缺失引号、`packages/ui/src/tiers.ts` JSON tier 类型转换、`packages/ui-mobile/src/tonic/provider.tsx` tokens 相对路径错误。
+- **`capture-previews.mjs --run`**：真实执行平台截图命令（`platforms.<p>.previewCommand` argv 配置、占位符展开；web 内置 Playwright 命令；未配置 → skipped；工具缺失 → missing 可 `--allow-missing` 放行；命令成功但产物缺失/为空 → failed）；`--print`/`--check` 不变。
+- **浏览器端 E2E（零依赖）**：`tests/web-portal-e2e.test.mjs` 启动真实 `ui-flow serve` + headless Chrome（CDP over Node 内置 WebSocket）；覆盖 token 错误/正确登录 → feature 列表 → 详情（变体截图/本地预览链接/checklist 逐项）→ 未勾选确认被页面拦截（gate 不变）→ 勾选确认 approve → `gate.json` 写 `source=web`；无 Chrome 或 WebSocket 自动 skip。测试夹具 checklist 补 `- [ ]` 条目。
+- **CI/文档/治理**：`ui-gatekeeper.yml` 新增 `Platform verification` 步骤（无 tsc 环境 skip）；新增 `docs/adr/adr-0004-platform-verification-and-execution-tooling.md`（本改动决策记录，含方案 B/C 被拒）；`docs/platforms/{tauri,react-native}.md` 补验证与真实执行章节；troubleshooting §13；README/PLAN §5.1 勾选；版本 2.5.0。
+- **测试**：`tests/capture-run.test.mjs` 4 例、`tests/verify-platforms.test.mjs` 4 例、`tests/web-portal-e2e.test.mjs` 1 例；`tests/adr.test.mjs` 计数更新为 12 篇。
+
 ## 2.4.1 — 2025-01（补齐验证缺口 + 决策确认 + PLAN 收尾）
 
 - **#1 brief-lint 平台栈决策校验**：非 web 平台若 `ui-flow.config.json#platforms.<p>.stack` 为空 → lint 报错并提示 M6 决策门；`gate ready` / `ui-flow-check` / `brief-lint` CLI 均传入 cfg 校验。

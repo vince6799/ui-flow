@@ -33,7 +33,7 @@ export function EmptyState({ title, description, action, "data-testid": testid =
       }}
     >
       <div style={{ fontSize: "var(--uiflow-font-size-lg)", color: "var(--uiflow-color-text)" }}>{title}</div>
-      {description ? <div style={{ fontSize: "var(--uiflow-font-size-md) }}>{description}</div> : null}
+      {description ? <div style={{ fontSize: "var(--uiflow-font-size-md)" }}>{description}</div> : null}
       {action ? <div style={{ marginTop: "var(--uiflow-space-2)" }}>{action}</div> : null}
     </div>
   );

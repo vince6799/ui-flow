@@ -36,3 +36,13 @@ node scripts/capture-previews.mjs --feature orders-macos --platform macos --chec
 
 - macOS：Developer ID + notarization；Windows：Authenticode 签名；Linux：AppImage/deb 包
 - 签名凭证不入库；CI 只做静态检查与 `capture-previews --check`，实际打包与签名由各平台构建流水线负责
+
+## 验证与真实执行（v2.5）
+
+```bash
+node scripts/capture-previews.mjs --feature orders-macos --platform macos --run   # 需配置 platforms.macos.previewCommand（或安装 tauri-driver/Playwright）
+node scripts/verify-platforms.mjs --run-build                                   # 静态 + tsc + 工具链矩阵 + 可选 verifyCommand
+```
+
+- `--run` 读取 `ui-flow.config.json#platforms.<p>.previewCommand`（argv 数组，占位符 `{outFile}`/`{state}`/`{url}`/`{variantPath}`/`{platform}`/`{feature}`/`{root}`）真实执行并校验产物非空；未配置 → skipped；工具缺失 → missing（`--allow-missing` 放行）。
+- `verify-platforms`：静态（tiers/imports/tokens/包结构）+ `tsc --noEmit`（有 tsc 时跑三个 UI 包，无则 skipped）+ 工具链矩阵（tsc/cargo/rustc/tauri/gradle/adb/xcrun/xcodebuild）+ `--run-build` 执行 `platforms.<p>.verifyCommand`；`--require-build` 要求全部平台非 skipped。

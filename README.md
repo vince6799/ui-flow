@@ -100,7 +100,8 @@ node scripts/check-adr.mjs                                          # ADR 校验
 ui-flow serve [--port 4173]                                          # Server Web 门户（review UI + approve/reject；默认 127.0.0.1）
 node scripts/gen-tokens.mjs [--check]                               # design/tokens.json → tokens.css + 各平台产物
 node scripts/migrate-v2.mjs [--dry-run]                              # v1 → v2 迁移（platforms / ui/<platform> / view_locks）
-node scripts/capture-previews.mjs --feature <f> --print|--check     # 平台四态截图计划 / 产检（web Playwright · 桌面 tauri-driver · 移动 Detox）
+node scripts/capture-previews.mjs --feature <f> --print|--check|--run   # 四态截图计划 / 产物校验 / 真实执行（--run；缺工具链可 --allow-missing）
+node scripts/verify-platforms.mjs [--run-build] [--json]              # 平台验证：静态 + tsc --noEmit（若可用）+ 工具链矩阵 + 可选 verifyCommand
 npm run platforms -- list | add <p1,p2> | remove <p1,p2>             # 管理本仓库启用平台（ui-flow.config.json#enabledPlatforms）
 node scripts/ui-flow-check.mjs [--base main] [--skip gate,...]
 node scripts/sync-agents.mjs [--check|--copy]

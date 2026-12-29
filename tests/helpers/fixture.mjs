@@ -271,7 +271,7 @@ export async function writeVariants(root, feature, { id = "V1", platform = "web"
   if (adr !== "none") await writeFeatureAdr(root, feature, { id: `${feature}-0001`, status: adr, sync: adrSync });
   const preview = path.join(root, "specs", feature, "previews", platform);
   for (const s of ["empty", "loading", "error", "success"]) await touch(path.join(preview, `${id}-${s}.png`));
-  await write(path.join(root, "specs", feature, "checklist.md"), "# checklist\n");
+  await write(path.join(root, "specs", feature, "checklist.md"), "# checklist\n\n## 验收\n- [ ] AC1: 列表展示关键字段\n- [ ] AC2: 空态提供下一步入口\n");
   await mkdir(path.join(root, "features", feature, "ui", platform, id), { recursive: true });
   const item = {
     id,

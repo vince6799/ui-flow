@@ -29,6 +29,7 @@ export const OWNED = Object.freeze([
   { from: "packages/ui", to: "packages/ui", dir: true },
   { from: "packages/ui-desktop", to: "packages/ui-desktop", dir: true },
   { from: "packages/ui-mobile", to: "packages/ui-mobile", dir: true },
+  { from: "packages/types", to: "packages/types", dir: true },
 ]);
 
 export const CLAUDE_MD = `@AGENTS.md

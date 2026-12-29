@@ -263,3 +263,18 @@ CI 的 `Agent shims in sync` 步骤即 `node scripts/sync-agents.mjs --check`，
 | 业务仓库运行 `check` 没有 `adr` 步骤 | 未启用 `docs/adr`（`init` 把 ADR 参考放在 `docs/ui-flow/adr/`） | 需要 ADR 制度时在业务仓库建 `docs/adr/`（复制 `docs/ui-flow/adr/` 的模板与索引）；否则自动跳过 |
 | `check-adr --changed` 没触发覆盖检查 | 没有传 `--changed` / `--base` | 本地用 `--changed <list-file>`，CI 在 PR 步骤用 `--base origin/<base>` |
 
+---
+
+## 13. 平台验证 / 截图执行 / 浏览器 E2E（v2.5）
+
+| 现象 | 处理 |
+|------|------|
+| `verify-platforms` 中 `tsc skipped` | 本机未安装 tsc：安装 typescript 或设置 `UI_FLOW_TSC`；skipped 不算失败 |
+| `tsc failed` | 看输出修复类型/语法（如 JSX 引号缺失、类型不一致）；peer 依赖未安装时由 `packages/types/peers.d.ts` shim 支撑静态校验 |
+| `verify-platforms` 构建平台 `skipped` | 该平台未配置 `platforms.<p>.verifyCommand` 或工具链缺失；`--require-build` 会把 skipped 判失败，用于 CI 强制真实构建 |
+| `capture-previews --run` 全 skipped | 该平台适配器无直接命令：在 `ui-flow.config.json#platforms.<p>.previewCommand` 配置 argv（占位符 `{outFile}` 等） |
+| `--run` 报 `missing` | 命令不存在（未装 Playwright/tauri-driver/Detox 等）；安装工具链或加 `--allow-missing` 优雅跳过 |
+| `--run` 报 `failed` | 命令非零退出或命令成功但产物缺失/为空；看原因重试 |
+| 浏览器 E2E 被跳过 | 本机无 Chrome/Chromium 或 Node 无 WebSocket；设置 `CHROME_BIN` 后重跑 `node --test tests/web-portal-e2e.test.mjs` |
+| E2E 等待超时 | 确认 `ui-flow serve` 启动正常、页面未被 CSP/插件阻止；E2E 会真实启动 serve 与 headless Chrome |
+

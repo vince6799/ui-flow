@@ -55,6 +55,9 @@ jobs:
         if: github.event_name == 'pull_request'
         run: node scripts/ui-flow-check.mjs --skip brief,gate,imports,tiers --base origin/${{ github.base_ref }} ${{ steps.labels.outputs.flags }}
 
+      - name: Platform verification (static + tsc if available)
+        run: node scripts/verify-platforms.mjs
+
       - name: Agent shims in sync
         run: node scripts/sync-agents.mjs --check
 

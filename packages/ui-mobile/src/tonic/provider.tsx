@@ -6,7 +6,7 @@
 
 import type { ReactNode } from "react";
 import { useColorScheme } from "react-native";
-import { tokens, darkTokens } from "../../../design/generated/rn/tokens";
+import { tokens, darkTokens } from "../../../../design/generated/rn/tokens";
 
 export const MOBILE_TOKEN_VERSION = "2.0.0";
 

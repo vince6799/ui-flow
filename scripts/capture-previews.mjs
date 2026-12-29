@@ -13,7 +13,8 @@
 // 真实执行由各平台工具链完成（见 docs/ui-flow/platforms/*.md）；本脚本只做计划输出与产物校验。
 
 import path from "node:path";
-import { readFile, stat } from "node:fs/promises";
+import { readFile, stat, mkdir } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
 import { parseArgs, fail, ok } from "./lib/cli.mjs";
 import { loadConfig } from "./lib/config.mjs";
 import { isFile, resolveRoot } from "./lib/paths.mjs";
@@ -24,31 +25,47 @@ export function previewAdapterOf(cfg, platform) {
   return cfg.platforms?.[platform]?.previewAdapter ?? (platform === "web" ? "playwright" : "generic");
 }
 
-/** 生成某个平台变体四态的截图计划（可打印命令 / 说明）。 */
+function expandCommand(template, vars) {
+  return template.map((s) => String(s).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? `{${k}}`));
+}
+
+/** 生成某个平台变体四态的截图计划（可打印命令 / argv）。 */
 export function previewPlan(root, cfg, { feature, platform, variant, state }) {
   const adapter = previewAdapterOf(cfg, platform);
-  const gateFile = path.join(root, "specs", feature, "gate.json");
+  const platCfg = cfg.platforms?.[platform] ?? {};
   const outFile = (variant?.four_states ?? {})[state] ?? `specs/${feature}/previews/${platform}/${variant?.id ?? "V1"}-${state}.png`;
   const variantPath = variant?.path ?? `features/${feature}/ui/${platform}/V1`;
-  const url = `http://127.0.0.1:5173/?state=${state}`;
+  const url = `${platCfg.devUrl ?? "http://127.0.0.1:5173/?state={state}"}`.replace("{state}", state);
   let command;
+  let argv = null;
+
+  // 平台自定义 previewCommand（最高优先级；用于 --run 真实执行）
+  if (Array.isArray(platCfg.previewCommand) && platCfg.previewCommand.length) {
+    argv = expandCommand(platCfg.previewCommand, {
+      root, feature, platform, variant: variant?.id ?? "V1", state, outFile, variantPath, url,
+    });
+    command = argv.join(" ");
+    return { feature, platform, variant: variant?.id ?? "V1", state, adapter, outFile, variantPath, command, argv, runnable: true };
+  }
+
   switch (adapter) {
     case "playwright":
+      argv = ["npx", "playwright", "screenshot", "--viewport-size=1440,900", url, outFile];
       command = `npx playwright screenshot --viewport-size=1440,900 "${url}" ${outFile}`;
       break;
     case "tauri-driver":
-      command = `tauri-driver  # 启动 Tauri (${variantPath})，加载 ${url} 后截图 → ${outFile}`;
+      command = `tauri-driver  # 启动 Tauri (${variantPath})，加载 ${url} 后截图 → ${outFile}（可配置 platforms.${platform}.previewCommand 供 --run 自动执行）`;
       break;
     case "detox/android":
-      command = `npx detox test -c android --grep "@four-states" --env state=${state}  # adb exec-out screencap → ${outFile}`;
+      command = `npx detox test -c android --grep "@four-states" --env state=${state}  # adb exec-out screencap → ${outFile}（可配置 previewCommand）`;
       break;
     case "detox/ios":
-      command = `npx detox test -c ios --grep "@four-states" --env state=${state}  # xcrun simctl io booted screenshot ${outFile}`;
+      command = `npx detox test -c ios --grep "@four-states" --env state=${state}  # xcrun simctl io booted screenshot ${outFile}（可配置 previewCommand）`;
       break;
     default:
       command = `# ${adapter} 适配器：在 ${platform} 上加载 ${variantPath} 的 ${state} 态并保存 ${outFile}`;
   }
-  return { feature, platform, variant: variant?.id ?? "V1", state, adapter, outFile, variantPath, command };
+  return { feature, platform, variant: variant?.id ?? "V1", state, adapter, outFile, variantPath, command, argv, runnable: !!argv };
 }
 
 /** 校验 feature（可限定平台）四态截图文件存在且非空。 */
@@ -85,6 +102,46 @@ export function buildPlan(root, cfg, { feature, platform = null }) {
   return plan;
 }
 
+/**
+ * 真实执行截图计划（--run）：按 argv 执行；未配置/无 argv → skipped；命令缺失 → missing；失败/产物缺失 → failed。
+ * @returns {Promise<{ok:boolean, total:number, ran:number, skipped:object[], failed:object[], missing:object[]}>}
+ */
+export async function runPreviews(root, cfg, { feature, platform = null, allowMissing = false } = {}) {
+  const gate = JSON.parse(await readFile(path.join(root, "specs", feature, "gate.json"), "utf8"));
+  const platforms = platform ? [platform] : gate.platforms ?? [];
+  const results = { total: 0, ran: 0, skipped: [], failed: [], missing: [] };
+  for (const p of platforms) {
+    for (const v of (gate.variants ?? []).filter((x) => x.platform === p)) {
+      for (const s of STATES) {
+        const item = previewPlan(root, cfg, { feature, platform: p, variant: v, state: s });
+        results.total++;
+        if (!item.argv) {
+          results.skipped.push({ platform: p, variant: item.variant, state: s, reason: `适配器 ${item.adapter} 无直接可执行命令（配置 platforms.${p}.previewCommand 后可 --run）` });
+          continue;
+        }
+        await mkdir(path.dirname(path.join(root, item.outFile)), { recursive: true });
+        const r = spawnSync(item.argv[0], item.argv.slice(1), { encoding: "utf8", cwd: root, timeout: 120000 });
+        if (r.error?.code === "ENOENT") {
+          results.missing.push({ platform: p, variant: item.variant, state: s, command: item.argv[0] });
+          continue;
+        }
+        if (r.status !== 0) {
+          results.failed.push({ platform: p, variant: item.variant, state: s, reason: (r.stderr || r.stdout || `exit ${r.status}`).trim().slice(0, 200) });
+          continue;
+        }
+        const st = await stat(path.join(root, item.outFile)).catch(() => null);
+        if (!st?.isFile() || st.size === 0) {
+          results.failed.push({ platform: p, variant: item.variant, state: s, reason: `命令成功但产物缺失或为空：${item.outFile}` });
+          continue;
+        }
+        results.ran++;
+      }
+    }
+  }
+  results.ok = results.failed.length === 0 && (allowMissing || results.missing.length === 0);
+  return results;
+}
+
 function requireSync(file) {
   // 同步读取 gate.json（供 CLI 同步打印计划；仅读取已存在的文件）
   const fs = requireFs();
@@ -100,7 +157,7 @@ const isMain = process.argv[1] && import.meta.url === new URL(`file://${path.res
 if (isMain) {
   const args = parseArgs(process.argv.slice(2));
   if (args.help || args.h) {
-    console.log("ui-flow capture-previews --feature <f> [--platform <p>] [--print | --check]");
+    console.log("ui-flow capture-previews --feature <f> [--platform <p>] [--print | --check | --run [--allow-missing]]");
     process.exit(0);
   }
   if (!args.feature) fail("需要 --feature <f>");
@@ -109,7 +166,14 @@ if (isMain) {
   const gateFile = path.join(root, "specs", args.feature, "gate.json");
   if (!isFile(gateFile)) fail(`未找到 specs/${args.feature}/gate.json`);
 
-  if (args.check) {
+  if (args.run) {
+    const r = await runPreviews(root, cfg, { feature: args.feature, platform: args.platform ?? null, allowMissing: !!args["allow-missing"] });
+    ok(`截图执行：${r.ran}/${r.total} 生成成功，skipped ${r.skipped.length}，missing ${r.missing.length}，failed ${r.failed.length}`);
+    for (const s of r.skipped) console.log(`- skipped [${s.platform}] ${s.variant} ${s.state}：${s.reason}`);
+    for (const m of r.missing) console.log(`! missing [${m.platform}] ${m.variant} ${m.state}：命令 ${m.command} 不存在${args["allow-missing"] ? "（--allow-missing 放行）" : ""}`);
+    for (const f of r.failed) console.log(`✗ failed [${f.platform}] ${f.variant} ${f.state}：${f.reason}`);
+    if (!r.ok) fail("截图执行未全部成功：补齐工具链/配置 previewCommand 后重试（缺失工具链可加 --allow-missing）");
+  } else if (args.check) {
     const r = await checkPreviews(root, cfg, { feature: args.feature, platform: args.platform ?? null });
     if (r.ok) ok(`${args.feature}${args.platform ? "@" + args.platform : ""}：${r.checked} 张四态截图齐全（${r.variants.length} 个变体）`);
     else {

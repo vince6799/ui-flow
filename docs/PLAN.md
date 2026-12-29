@@ -214,13 +214,13 @@
 - [x] M11（v2.2）ADR 决策记录体系（编号带 feature 前缀 `<feature>-<NNNN>` 防冲突）：`docs/adr/`（`_template.md` + `README.md` 索引）+ 回填历史 ADR（gate-0001…toolkit-0001 + adr-0001） + `scripts/check-adr.mjs`（CI `adr` 步骤）+ 受保护路径变更强制 ADR（或 `adr-not-needed`）+ PR 模板/CODEOWNERS/AGENTS 硬规则 + `tests/adr.test.mjs` + 文档；**整个开发过程遵循 ADR（Proposed → Accepted → 实现）**
 
 
-## 5.1 后续可选（需环境，未实现）
+## 5.1 后续可选（需环境，已工具化）
 
-以下为已知的残余增强项，依赖外部工具链/运行环境，按推荐列为可选（不阻塞现有门禁与 CI）：
+以下残余增强项已按 ADR `adr-0004` 实现工具化；外部工具链缺失时自动 `skipped`（不阻塞门禁与 CI）：
 
-- [ ] `capture-previews.mjs` **真正执行**平台截图驱动（安装 Playwright / tauri-driver / Detox + adb/simctl 模拟器，把 `--print` 计划变为 `--run` 实跑）
-- [ ] `packages/ui-desktop` / `packages/ui-mobile` 安装依赖并跑 `tsc` / Tauri / React Native 原生构建与真机/模拟器验证（当前为隔离骨架 + 静态校验）
-- [ ] Web 门户浏览器端 E2E（DOM 渲染/表单勾选/提交链路；零依赖限制下先以 API + 静态断言覆盖，引入浏览器驱动需评估 ADR）
+- [x] `capture-previews.mjs --run`：**真正执行**平台截图命令（优先 `platforms.<p>.previewCommand` argv 配置；内置 Playwright 可直跑；未配置/工具缺失 → skipped/missing，`--allow-missing` 放行；产物非空校验）；`tests/capture-run.test.mjs` 4 例
+- [x] `scripts/verify-platforms.mjs`：静态（tiers/imports/tokens/包结构）+ `tsc --noEmit`（三个 UI 包，配 `packages/types/peers.d.ts` 最小 shim；无 tsc 则 skipped；已修复 tsc 暴露的 `EmptyState.tsx` 引号、`tiers.ts` 类型、`ui-mobile` tokens 路径 3 处真实缺陷）+ 工具链矩阵（tsc/cargo/rustc/tauri/gradle/adb/xcrun/xcodebuild）+ `--run-build` 执行 `platforms.<p>.verifyCommand`（`--require-build` 强制）；`tests/verify-platforms.test.mjs` 4 例
+- [x] Web 门户浏览器端 E2E：真实 `ui-flow serve` + headless Chrome（CDP over Node 内置 WebSocket，零依赖；无 Chrome 自动 skip）—— token 登录 → feature 列表 → 详情（截图/本地预览/checklist 逐项）→ 未勾选确认被拦截 → 勾选确认 approve → `gate.json` 落盘 `source=web`；`tests/web-portal-e2e.test.mjs`
 
 ---
 

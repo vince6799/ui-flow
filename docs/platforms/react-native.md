@@ -38,3 +38,12 @@ node scripts/capture-previews.mjs --feature orders-android --platform android --
 
 - Android：keystore 不入库；iOS：证书与 provisioning profile 由 CI 安全存储管理
 - 本仓库只做静态校验与截图产物校验；模拟器/真机构建由各平台流水线负责
+
+## 验证与真实执行（v2.5）
+
+```bash
+node scripts/capture-previews.mjs --feature orders-android --platform android --run   # 配置 previewCommand（Detox/adb）后真实执行
+node scripts/verify-platforms.mjs --run-build                                          # 静态 + tsc + 工具链矩阵（gradle/adb/xcrun）
+```
+
+- 未安装 gradle/adb 时 `verify-platforms` 会列出矩阵并跳过构建；可配置 `platforms.android.verifyCommand` 接真实构建/Detox。

@@ -22,7 +22,7 @@ export interface TierRecord {
   replacement_plan?: string;
 }
 
-export const TIER_REGISTRY: readonly TierRecord[] = tiers.components;
+export const TIER_REGISTRY: readonly TierRecord[] = (tiers.components ?? []).map((c) => ({ ...c, tier: Number(c.tier) as Tier }));
 
 /** 按组件名查层级；未登记返回 null（业务侧应视为不可用）。 */
 export function getTier(componentName: string): Tier | null {

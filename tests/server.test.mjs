@@ -103,6 +103,7 @@ test("静态页面可访问（无需 token）且无外部依赖", async () => {
   assert.ok(js.includes("human-reviewed") && js.includes("/api/features") && js.includes("X-CSRF-Token"));
   assert.ok(js.includes("本地预览") && js.includes("renderChecklistCard") && js.includes("checklist-item"), "页面含本地预览链接与 checklist 逐项展示");
   assert.ok(js.includes("draft 状态不可 approve 或 reject") && js.includes("gate.state === \"draft\""), "draft 态禁用审批并给出提示");
+  assert.ok(js.includes("API 阶段已解锁") && js.includes("api-integrator") && js.includes("审批记录") && js.includes("打回记录"), "ui_approved 后给出下一步指引并展示审批/打回记录");
   r = await fetch(`${base}/styles.css`);
   assert.equal(r.status, 200);
   // 零新增依赖：package.json 无 dependencies；server.mjs 只 import node:* 与本地模块

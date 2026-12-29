@@ -223,8 +223,18 @@ test("Web 门户浏览器 E2E：token 登录 → 浏览详情（截图/本地预
     assert.equal(g.approvals[0].source, "web");
     assert.equal(g.approvals[0].platform, "web");
 
-    // 页面刷新显示已审批状态
+    // 页面刷新显示已审批状态 + 下一步指引 + 审批记录
     await cdp.waitFor(sessionId, `document.body.textContent.includes("ui_approved")`);
+    const afterApprove = await cdp.evalIn(
+      sessionId,
+      `(() => ({
+        body: document.body.textContent,
+        hasNextHint: document.body.textContent.includes("API 阶段已解锁") && document.body.textContent.includes("api-integrator"),
+        approvalRows: [...document.querySelectorAll("table")].some((t) => t.textContent.includes("审批记录")) || document.body.textContent.includes("审批记录"),
+      }))()`,
+    );
+    assert.equal(afterApprove.hasNextHint, true, "approve 后应显示下一步（api-integrator / API 阶段已解锁）");
+    assert.equal(afterApprove.approvalRows, true, "approve 后应展示审批记录");
   } finally {
     try {
       cdp?.close();

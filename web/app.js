@@ -292,6 +292,33 @@
     if (gate.state === "draft") {
       panel.appendChild(el("div", { class: "banner blocker", text: "当前 state=draft：需先由 brief-to-variants 产出变体与四态截图、audit-report 与 feature ADR 并执行 gate.mjs ready；draft 状态不可 approve 或 reject。" }));
     }
+    if (gate.state === "ui_approved") {
+      const last = (gate.approvals || []).slice(-1)[0];
+      panel.appendChild(
+        el("div", { class: "banner ok", text: `已审批通过（variant ${gate.approved_variant}${last ? ` · by ${last.by} · ${last.at}` : ""}）。API 阶段已解锁：下一步由 Agent 运行 api-integrator（接入 API、生成 view-lock.<platform>.json 并逐平台校验）后执行 gate.mjs integrate；如需返工可在下方 Reject（会重置 ui_approved）。` }),
+      );
+    }
+    if (gate.state === "api_integrated") {
+      panel.appendChild(el("div", { class: "banner ok", text: "已接入 API（api_integrated）。如需调整可 Reject 打回（并清理 api/ 产物）；仅接口层重做可由人工执行 gate.mjs reintegrate 保留审批。" }));
+    }
+    if ((gate.approvals || []).length) {
+      panel.appendChild(el("h3", { text: "审批记录" }));
+      panel.appendChild(
+        el("table", {}, [
+          el("thead", {}, el("tr", {}, ["ID", "审批人", "变体", "平台", "来源", "时间"].map((h) => el("th", { text: h })))),
+          el("tbody", {}, gate.approvals.map((a) => el("tr", {}, [a.id, a.by, a.variant_id, a.platform || "", a.source || "", a.at].map((c) => el("td", { text: c ?? "" }))))),
+        ]),
+      );
+    }
+    if ((gate.rejections || []).length) {
+      panel.appendChild(el("h3", { text: "打回记录" }));
+      panel.appendChild(
+        el("table", {}, [
+          el("thead", {}, el("tr", {}, ["ID", "打回人", "原因", "时间"].map((h) => el("th", { text: h })))),
+          el("tbody", {}, gate.rejections.map((r) => el("tr", {}, [r.id, r.by, r.reason, r.at].map((c) => el("td", { text: c ?? "" }))))),
+        ]),
+      );
+    }
 
     // 共享姓名输入
     const byInput = el("input", { type: "text", placeholder: "你的姓名（写入审批记录）", id: "by-input" });
@@ -301,7 +328,7 @@
     // ---- Approve ----
     const approveForm = el("div", {}, [el("h3", { text: "Approve" })]);
     if (gate.state !== "ui_ready") {
-      approveForm.appendChild(el("div", { class: "muted", text: `当前 state=${gate.state}，仅 ui_ready 可 approve。` }));
+      approveForm.appendChild(el("div", { class: "muted", text: gate.state === "ui_approved" || gate.state === "api_integrated" ? `已审批（variant ${gate.approved_variant}）；仅 ui_ready 可再次 approve。` : `当前 state=${gate.state}，仅 ui_ready 可 approve。` }));
     } else {
       const select = el("select", { id: "approve-variant" }, (d.variants || []).map((v) => el("option", { value: v.id, selected: v.id === gate.approved_variant ? true : undefined, text: `${v.id} · ${v.title} · ${v.platform}` })));
       const comment = el("input", { type: "text", placeholder: "备注（可选）", id: "approve-comment" });

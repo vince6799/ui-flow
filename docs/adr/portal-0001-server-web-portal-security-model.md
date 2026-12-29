@@ -68,3 +68,7 @@ retrospective: true
 ## 勘误（v2.5.2）
 
 `draft` 状态不能 approve（仅 ui_ready 可）也不能 reject（状态机只允许 draft→ready）；门户此前在 draft 态仍显示可用 Reject 按钮（点击会 409）。现已在悬停/面板显示 banner 提示并在 draft 禁用 Reject 按钮，避免误导；D3 状态机语义不变。
+
+## 勘误（v2.5.3）
+
+`ui_approved` / `api_integrated` 状态补「下一步指引」banner（api-integrator → gate integrate 或 Reject 返工 / reintegrate），并展示审批记录与打回记录表；approve 表单在已审批后显示「已审批（variant …）；仅 ui_ready 可再次 approve」，避免审批后页面像无响应。

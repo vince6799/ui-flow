@@ -12,6 +12,11 @@
 
 ---
 
+## 2.5.3 — 2025-01（门户 approve 后的下一步指引 + 记录展示）
+
+- `web/app.js`：`ui_approved` / `api_integrated` 状态显示下一步 banner（API 阶段已解锁 → 由 Agent 运行 api-integrator 后 `gate.mjs integrate`；可 Reject 返工 / 人工 `reintegrate`），并展示审批记录与打回记录表；已审批后 approve 区提示「已审批（variant …）；仅 ui_ready 可再次 approve」。
+- `tests/server.test.mjs` 静态断言 + `tests/web-portal-e2e.test.mjs` approve 后断言「API 阶段已解锁 / api-integrator / 审批记录」；`portal-0001` 勘误。
+
 ## 2.5.2 — 2025-01（门户 draft 态审批 UX）
 
 - `web/app.js`：`gate.state === "draft"` 时在审批面板显示 banner「当前 state=draft：需先 ready…draft 状态不可 approve 或 reject」并禁用 Reject 按钮（此前点击会 409），与状态机一致。

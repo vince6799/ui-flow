@@ -157,3 +157,25 @@ API（token+CSRF）：
 | POST | `/api/requirements/{rid}/accept` | **人工最终验收** `{by, confirm, note?, waive_unresolved?}`：仅 human+confirm；存在 unresolved 必须 `waive_unresolved=true` 否则 400 `UNRESOLVED_ISSUES`；写 `decisions(kind=final_acceptance)`，`stage=accepted` |
 
 测试 `backend/tests/test_m14_3.py` 5 例：全链路（plan→TDD red/green 证据+分支提交→code review blocker→fix 重测绿→review clean→报告→人工验收）；red 未失败 `TDD_RED_NOT_FAILING`；green 失败/冻结测试改写触发违规+`TDD_GREEN_FAILED`；3 轮 blocker 升级+报告 unresolved+验收需 waive；Coding Plan 校验规则（缺 yaml/环/缺依赖/命令白名单/DAG 合法）。后端合计 26 passed。
+
+## M15.2 CLI 对等（`code-agent`）
+
+除既有 `project/task/settings llm/serve` 外，新增与 full-dev 流程/Web 对等命令（均支持 `--data-dir`、`--json`）：
+
+```bash
+code-agent requirement create --project <pid> --title "..." [--content "..."] [--no-research]
+code-agent requirement list --project <pid> | show <rid> | artifacts <rid>
+code-agent requirement accept <rid> --by 张三 --confirm human-reviewed [--waive-unresolved] [--note "..."]
+code-agent grill questions|show <rid>；grill answer <rid> --round N --answers '{"goal":"..."}'；grill finish <rid> [--skip]
+code-agent adr draft|list <rid>；adr accept <rid> --adr fe-ui-0001 --by 张三 --confirm human-reviewed
+code-agent spec show|generate|auto-review|fix <rid>；spec next <rid> --decision "..." --by 张三 --confirm human-reviewed
+code-agent spec human-review <rid> --comment "..."；spec classify <rid> --round N --classification spec-only --by 张三 --confirm human-reviewed
+code-agent spec approve <rid> --by 张三 --confirm human-reviewed
+code-agent plan generate|start|show <rid>
+code-agent review run|fix|list <rid>
+code-agent report generate|show|accept <rid>（accept 支持 --waive-unresolved）
+code-agent run --task <task-id>；code-agent status [--project <pid>] [--requirement <rid>]
+code-agent settings show|update [--max-concurrency 3] [--default-llm-profile <id>]
+```
+
+未安装包时可用 `node scripts/code-agent.mjs ...` 或 `PYTHONPATH=backend python3 -m app.cli ...`；`--by` 与 `--confirm human-reviewed` 由后端强制校验（Agent 名黑名单拒绝）。既有 `ui-flow init/gate/verify-platforms/serve/platforms` 保持不变。

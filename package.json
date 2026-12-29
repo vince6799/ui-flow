@@ -32,7 +32,8 @@
     "test:backend": "PYTHONPATH=backend python3 -m pytest backend/tests -q",
     "web:install": "npm ci --prefix frontend",
     "web:build": "npm run build --prefix frontend",
-    "web:dev": "npm run dev --prefix frontend"
+    "web:dev": "npm run dev --prefix frontend",
+    "cli": "PYTHONPATH=backend python3 -m app.cli"
   },
   "bin": {
     "ui-flow": "./scripts/init.mjs",
@@ -44,6 +45,7 @@
     "ui-flow-serve": "./scripts/server.mjs",
     "ui-flow-capture": "./scripts/capture-previews.mjs",
     "ui-flow-adr": "./scripts/check-adr.mjs",
-    "ui-flow-verify": "./scripts/verify-platforms.mjs"
+    "ui-flow-verify": "./scripts/verify-platforms.mjs",
+    "code-agent": "./scripts/code-agent.mjs"
   }
 }

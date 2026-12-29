@@ -6,6 +6,12 @@
 - 拍板：仓库内 `ui-flow` 演进为「平台 + Workflow Packs」；技术栈 A（Python 3.12 + FastAPI + React/Vite + SQLite 平台内核；Node `scripts/` 保留为 `ui-flow pack` runtime）；M12 前端并入 M15.1。
 - `adr-0005` `supersedes: [toolkit-0001, portal-0001]`（旧 ADR superseded，双向校验通过）；`portal-0002` 补记 M12（accepted）；PLAN 重排为 M13/M14/M15，补 S6 归类机制与 TDD 机读证据、验收 #26；CI 新增 push-to-main 边界/ADR 兜底；发布 2.6.0（M12 后端）。
 
+### M15.2 CLI 对等与旧 CLI 兼容（`backend/app/cli.py`）
+- 新增 full-dev 命令组：`requirement create|list|show|artifacts|accept`、`grill questions|answer|finish|show`、`adr draft|list|accept`、`spec show|next|generate|auto-review|fix|human-review|classify|approve`、`plan generate|start|show`、`review run|fix|list`、`report generate|show|accept`、`run --task`、`status --project/--requirement`、`settings show|update`（保留 `project`/`task`/`settings llm`/`serve`）。
+- 人工门禁 CLI 同样要求 `--by` + `--confirm human-reviewed`（后端 `HUMAN_CONFIRM_REQUIRED` / `AGENT_NAME_REJECTED`）；`report accept` 支持 `--waive-unresolved`。
+- 新增 `scripts/code-agent.mjs`（转发 Python 内核并自动注入 `PYTHONPATH=backend`），`package.json` 增加 `bin.code-agent` 与 `npm run cli`；根 package 保持零运行时依赖。
+- 测试：`backend/tests/test_m15_2.py` 3 例（CLI 项目/settings/requirement/artifacts/status；人工门禁 + ADR accept + Spec approve + 报告/验收 waive；Grill/阶段错误）+ `tests/platform-cli.test.mjs` 2 例；后端 32 passed（连同 M15.1 3 例），Node 116 passed。旧 `ui-flow` CLI 子命令与 pack 运行时保持不变。
+
 ### M15.1 平台 Web 控制台（React + Vite，含 M12 审阅台并入）
 - 新增 `frontend/`：React 18 + Vite 5（独立 `package.json`/lockfile，根 package 保持零运行时依赖）；六页面：Projects、需求工作台（流程图 + 节点侧边栏：操作历史/AI 对话评审历史/产物契约 + 全流程阶段操作与人工门禁 confirm 勾选）、Task 看板（TDD red/green 证据）、运行日志（fetch SSE + token header）、ui-flow Pack 审阅台（嵌入/跳转 M12 门户）、Settings（LLM profile/并发）。
 - 后端新增 `GET /api/projects/:id/events`、`GET /api/projects/:id/events/stream`（SSE，支持 since/follow）、`GET /api/requirements/:id/artifacts`（产物读取含路径穿越防护，payload 解析）；FastAPI 托管 `frontend/dist` 与 SPA 回落，`/api/*` 未匹配仍 JSON 404；未构建时根路由返回提示。

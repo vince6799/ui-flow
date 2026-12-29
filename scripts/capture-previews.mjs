@@ -17,7 +17,7 @@ import { readFile, stat, mkdir } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { parseArgs, fail, ok } from "./lib/cli.mjs";
 import { loadConfig } from "./lib/config.mjs";
-import { isFile, resolveRoot } from "./lib/paths.mjs";
+import { isFile, resolveRoot, isMainModule } from "./lib/paths.mjs";
 
 const STATES = ["empty", "loading", "error", "success"];
 
@@ -153,7 +153,7 @@ function requireFs() {
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 
-const isMain = process.argv[1] && import.meta.url === new URL(`file://${path.resolve(process.argv[1])}`).href;
+const isMain = isMainModule(import.meta.url);
 if (isMain) {
   const args = parseArgs(process.argv.slice(2));
   if (args.help || args.h) {

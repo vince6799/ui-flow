@@ -14,6 +14,11 @@ export async function makeFixture() {
   await cp(path.join(REPO, "packages"), path.join(dir, "packages"), { recursive: true });
   await cp(path.join(REPO, "design"), path.join(dir, "design"), { recursive: true });
   await cp(path.join(REPO, "ui-flow.config.json"), path.join(dir, "ui-flow.config.json"));
+  await cp(path.join(REPO, "scripts"), path.join(dir, "scripts"), { recursive: true });
+  await cp(path.join(REPO, "skills"), path.join(dir, "skills"), { recursive: true });
+  await cp(path.join(REPO, "web"), path.join(dir, "web"), { recursive: true });
+  await cp(path.join(REPO, "specs/_schemas"), path.join(dir, "specs/_schemas"), { recursive: true });
+  await cp(path.join(REPO, "specs/_templates"), path.join(dir, "specs/_templates"), { recursive: true });
   await mkdir(path.join(dir, "specs"), { recursive: true });
   await mkdir(path.join(dir, "features"), { recursive: true });
   return dir;

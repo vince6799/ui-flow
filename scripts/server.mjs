@@ -11,13 +11,20 @@
 import http from "node:http";
 import path from "node:path";
 import { createHash, randomBytes } from "node:crypto";
-import { readFile, readdir } from "node:fs/promises";
+import { readFile, readdir, writeFile, mkdir } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { loadConfig, INIT_HINT, isInitialized } from "./lib/config.mjs";
-import { resolveRoot, isFile, isDir } from "./lib/paths.mjs";
+import { resolveRoot, isFile, isDir, isMainModule } from "./lib/paths.mjs";
 import { ActionError, approveFeature, readGateFile, rejectFeature, statusOfError } from "./lib/approve.mjs";
 import { GateError } from "./lib/state-machine.mjs";
 import { checkAuditReportFile, checkDesignDirectionFile } from "./lib/contracts.mjs";
+import { buildFlow, collectHistory } from "./lib/portal-data.mjs";
+import { createJobRunner, loadConversations, childEnv } from "./lib/jobs.mjs";
+import { acceptAdr, loadFeatureAdrs } from "./lib/adr.mjs";
+import { listSkills } from "./lib/agents.mjs";
+import { normalizePlatforms, PLATFORMS } from "./lib/platforms.mjs";
+import { isApiAllowed } from "./lib/state-machine.mjs";
 import { lintBrief } from "./lib/brief.mjs";
 import { parseArgs } from "./lib/cli.mjs";
 
@@ -130,6 +137,7 @@ function previewUrl(feature, relFromSpecs) {
 async function featureDetail(root, cfg, feature) {
   const dir = path.join(root, cfg.specsDir, feature);
   const gate = await readGateFile(root, cfg, feature);
+  const featureAdrs = (await loadFeatureAdrs(root, feature)).map((a) => ({ id: a.adr, title: a.title, status: a.status, deciders: a.deciders, date: a.date, file: a.file }));
   const brief = await readText(path.join(dir, "brief.md"));
   const designDirection = await readText(path.join(dir, "design-direction.md"));
   const checklist = await readText(path.join(dir, "checklist.md"));
@@ -168,6 +176,7 @@ async function featureDetail(root, cfg, feature) {
     })),
     enabledPlatforms: cfg.enabledPlatforms ?? ["web"],
     platformTasks: cfg.platformTasks ?? [],
+    featureAdrs,
   };
 }
 
@@ -192,6 +201,16 @@ export function createServer({ root, cfg = null, token, webDir = WEB_DIR }) {
     if (!resolvedCfg) resolvedCfg = await loadConfig(root);
     return resolvedCfg;
   }
+  let runnerPromise = null;
+  async function getRunner() {
+    if (!runnerPromise) {
+      const c = await getCfg();
+      runnerPromise = Promise.resolve(createJobRunner({ root, cfg: c, secrets: [token] }));
+    }
+    return runnerPromise;
+  }
+  const STATES = ["empty", "loading", "error", "success"];
+  const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
   const server = http.createServer(async (req, res) => {
     try {
@@ -256,6 +275,189 @@ export function createServer({ root, cfg = null, token, webDir = WEB_DIR }) {
           const detail = await featureDetail(root, c, m[1]);
           return send(res, 200, { ok: true, ...detail });
         }
+        if (method === "GET" && p === "/api/skills") {
+          const skills = await listSkills(root);
+          return send(res, 200, { ok: true, skills: skills.map((s) => ({ name: s.name, summary: s.meta.summary ?? "", order: s.order })) });
+        }
+        if (method === "POST" && p === "/api/features") {
+          const body = await readBody(req);
+          const feature = String(body.feature ?? "").trim();
+          if (!SLUG.test(feature)) return send(res, 400, { ok: false, code: "INVALID_FEATURE", error: "feature 必须是 kebab-case slug（小写字母/数字/-）" });
+          const np = normalizePlatforms(body.platforms === undefined ? ["web"] : body.platforms);
+          if (!np.ok) return send(res, 400, { ok: false, code: "INVALID_PLATFORMS", error: np.error });
+          const enabled = Array.isArray(c.enabledPlatforms) && c.enabledPlatforms.length ? c.enabledPlatforms : ["web"];
+          const missingPlat = np.platforms.filter((x) => !enabled.includes(x));
+          if (missingPlat.length) return send(res, 400, { ok: false, code: "PLATFORM_NOT_ENABLED", error: `平台未启用：${missingPlat.join(", ")}（先 ui-flow platforms add/start）` });
+          if (isFile(path.join(root, c.specsDir, feature, "gate.json"))) return send(res, 409, { ok: false, code: "FEATURE_EXISTS", error: `feature 已存在：${feature}` });
+          if (!isFile(path.join(root, "scripts/gate.mjs"))) return send(res, 500, { ok: false, code: "TOOLKIT_MISSING", error: "仓库缺少 scripts/gate.mjs（未初始化 ui-flow？）" });
+          const r = spawnSync(process.execPath, [path.join(root, "scripts/gate.mjs"), "init", "--feature", feature], { cwd: root, encoding: "utf8", env: childEnv(process.env), timeout: 30000 });
+          if (r.status !== 0) return send(res, 400, { ok: false, code: "INIT_FAILED", error: (r.stderr || r.stdout || "gate init 失败").trim().slice(0, 500) });
+          const briefFile = path.join(root, c.specsDir, feature, "brief.md");
+          const bt = await readFile(briefFile, "utf8");
+          await writeFile(briefFile, bt.replace(/^platforms:.*$/m, `platforms: [${np.platforms.join(", ")}]`));
+          const detail = await featureDetail(root, c, feature);
+          return send(res, 201, { ok: true, ...detail });
+        }
+        let m2 = /^\/api\/features\/([a-z0-9][a-z0-9-]*)\/(flow|history|conversations|jobs)$/.exec(p);
+        if (method === "GET" && m2) {
+          const feature = m2[1], kind = m2[2];
+          const gate = await readGateFile(root, c, feature);
+          if (kind === "flow") {
+            const runner = await getRunner();
+            const flow = await buildFlow(root, c, feature, gate, { jobs: runner.list({ feature }) });
+            return send(res, 200, { ok: true, ...flow });
+          }
+          if (kind === "history") {
+            const node = url.searchParams.get("node") || null;
+            const hist = await collectHistory(root, c, feature, gate, { node });
+            return send(res, 200, { ok: true, ...hist });
+          }
+          if (kind === "conversations") {
+            const node = url.searchParams.get("node") || null;
+            const conversations = await loadConversations(root, feature, { node });
+            return send(res, 200, { ok: true, feature, node, conversations });
+          }
+          const runner = await getRunner();
+          return send(res, 200, { ok: true, feature, jobs: runner.list({ feature }) });
+        }
+        m2 = /^\/api\/features\/([a-z0-9][a-z0-9-]*)\/docs\/(brief\.md|design-direction\.md|audit-report\.json|checklist\.md)$/.exec(p);
+        if (method === "PUT" && m2) {
+          const feature = m2[1], doc = m2[2];
+          if (!isFile(path.join(root, c.specsDir, feature, "gate.json"))) return send(res, 404, { ok: false, code: "GATE_NOT_FOUND", error: `feature 不存在：${feature}` });
+          const body = await readBody(req);
+          if (typeof body.content !== "string") return send(res, 400, { ok: false, code: "CONTENT_REQUIRED", error: "缺少 content 字符串" });
+          if (Buffer.byteLength(body.content, "utf8") > 512 * 1024) return send(res, 413, { ok: false, code: "CONTENT_TOO_LARGE", error: "文档超过 512KB 上限" });
+          if (doc === "audit-report.json") {
+            try {
+              JSON.parse(body.content);
+            } catch (e) {
+              return send(res, 400, { ok: false, code: "INVALID_JSON", error: `audit-report.json 不是合法 JSON：${e.message}` });
+            }
+          }
+          await writeFile(path.join(root, c.specsDir, feature, doc), body.content);
+          let validation;
+          if (doc === "brief.md") {
+            const l = await lintBrief(body.content, { feature, cfg: c });
+            validation = { ok: l.ok, errors: l.errors, warnings: l.warnings };
+          } else if (doc === "design-direction.md") {
+            const dd = await checkDesignDirectionFile(root, feature, c);
+            validation = { ok: dd.ok, errors: dd.errors };
+          } else if (doc === "audit-report.json") {
+            const a = await checkAuditReportFile(root, feature, c);
+            validation = { ok: a.ok, errors: a.errors, blockers: a.stats?.blockers ?? null };
+          } else validation = { ok: true, errors: [] };
+          return send(res, 200, { ok: true, feature, doc, saved: true, validation });
+        }
+        m2 = /^\/api\/features\/([a-z0-9][a-z0-9-]*)\/previews$/.exec(p);
+        if (method === "POST" && m2) {
+          const feature = m2[1];
+          const gate = await readGateFile(root, c, feature);
+          const body = await readBody(req);
+          const platform = String(body.platform ?? "");
+          const variant = String(body.variant ?? "");
+          const state = String(body.state ?? "");
+          if (!PLATFORMS.includes(platform)) return send(res, 400, { ok: false, code: "INVALID_PLATFORM", error: "platform 非法" });
+          if (!STATES.includes(state)) return send(res, 400, { ok: false, code: "INVALID_STATE", error: `state 必须是 ${STATES.join("|")}` });
+          if (!/^V[1-9][0-9]*$/.test(variant)) return send(res, 400, { ok: false, code: "INVALID_VARIANT", error: "variant 必须是 V<n>" });
+          if (!(gate.variants ?? []).some((v) => v.id === variant && v.platform === platform)) return send(res, 400, { ok: false, code: "VARIANT_NOT_FOUND", error: `变体 ${variant}@${platform} 不存在于 gate.json` });
+          if (typeof body.data_base64 !== "string" || !body.data_base64) return send(res, 400, { ok: false, code: "DATA_REQUIRED", error: "缺少 data_base64" });
+          if (body.data_base64.length > 7 * 1024 * 1024) return send(res, 413, { ok: false, code: "FILE_TOO_LARGE", error: "文件超过 ~5MB 上限" });
+          let buf;
+          try {
+            buf = Buffer.from(body.data_base64, "base64");
+          } catch {
+            return send(res, 400, { ok: false, code: "INVALID_BASE64", error: "data_base64 非法" });
+          }
+          if (buf.length > 5 * 1024 * 1024) return send(res, 413, { ok: false, code: "FILE_TOO_LARGE", error: "文件超过 5MB 上限" });
+          if (!buf.subarray(0, 8).equals(PNG_MAGIC)) return send(res, 415, { ok: false, code: "UNSUPPORTED_MEDIA", error: "仅接受 PNG 文件（文件头不符）" });
+          const relPath = `specs/${feature}/previews/${platform}/${variant}-${state}.png`;
+          const baseDir = path.join(root, "specs", feature, "previews");
+          const dir = path.join(baseDir, platform);
+          const target = path.resolve(root, relPath);
+          if (!target.startsWith(baseDir + path.sep)) return send(res, 403, { ok: false, code: "FORBIDDEN_PATH", error: "非法路径" });
+          await mkdir(dir, { recursive: true });
+          await writeFile(target, buf);
+          return send(res, 200, { ok: true, feature, platform, variant, state, path: relPath, bytes: buf.length });
+        }
+        m2 = /^\/api\/features\/([a-z0-9][a-z0-9-]*)\/adr\/accept$/.exec(p);
+        if (method === "POST" && m2) {
+          const feature = m2[1];
+          const body = await readBody(req);
+          if (body.confirm !== "human-reviewed") return send(res, 403, { ok: false, code: "HUMAN_CONFIRM_REQUIRED", error: '缺少人工确认：confirm 必须为 "human-reviewed"' });
+          if (!body.by || typeof body.by !== "string") return send(res, 400, { ok: false, code: "HUMAN_NAME_MISSING", error: "缺少人工姓名 by" });
+          if (!isFile(path.join(root, c.specsDir, feature, "gate.json"))) return send(res, 404, { ok: false, code: "GATE_NOT_FOUND", error: `feature 不存在：${feature}` });
+          const id = String(body.id ?? "").trim();
+          if (!/^[a-z0-9][a-z0-9-]*-[0-9]{4}$/.test(id)) return send(res, 400, { ok: false, code: "INVALID_ADR_ID", error: "ADR 编号必须是 <feature>-<NNNN>" });
+          const r = await acceptAdr(root, id, { by: body.by, agentNames: c.agentNames });
+          return send(res, 200, { ok: true, ...r, feature, source: "web" });
+        }
+        m2 = /^\/api\/features\/([a-z0-9][a-z0-9-]*)\/integrate$/.exec(p);
+        if (method === "POST" && m2) {
+          const feature = m2[1];
+          const gate = await readGateFile(root, c, feature);
+          if (!isApiAllowed(gate)) return send(res, 409, { ok: false, code: "ILLEGAL_TRANSITION", error: `门禁阻断：ui_approved !== true（state=${gate.state}）` });
+          const body = await readBody(req);
+          const integration = body.integration;
+          if (!integration || typeof integration !== "object" || Array.isArray(integration)) return send(res, 400, { ok: false, code: "INTEGRATION_REQUIRED", error: "缺少 integration 对象" });
+          const rel = `specs/${feature}/api-integration.json`;
+          await writeFile(path.join(root, rel), JSON.stringify(integration, null, 2) + "\n");
+          const r = spawnSync(process.execPath, [path.join(root, "scripts/gate.mjs"), "integrate", "--feature", feature, "--integration", rel], { cwd: root, encoding: "utf8", env: childEnv(process.env), timeout: 30000 });
+          if (r.status !== 0) {
+            const msg = (r.stderr || r.stdout || "integrate 失败").replace(/^\s*✗\s*/m, "").trim().slice(0, 800);
+            return send(res, /ILLEGAL_TRANSITION/.test(msg) ? 409 : 400, { ok: false, code: "INTEGRATE_FAILED", error: msg });
+          }
+          const nextGate = JSON.parse(await readFile(path.join(root, c.specsDir, feature, "gate.json"), "utf8"));
+          return send(res, 200, { ok: true, feature, state: nextGate.state, gate: nextGate });
+        }
+        m2 = /^\/api\/features\/([a-z0-9][a-z0-9-]*)\/jobs$/.exec(p);
+        if (method === "POST" && m2) {
+          const feature = m2[1];
+          if (!isFile(path.join(root, c.specsDir, feature, "gate.json"))) return send(res, 404, { ok: false, code: "GATE_NOT_FOUND", error: `feature 不存在：${feature}` });
+          const body = await readBody(req);
+          const runner = await getRunner();
+          const job = await runner.submit(feature, { action: body.action, skill: body.skill, input: body.input, platform: body.platform });
+          return send(res, 202, { ok: true, job });
+        }
+        m2 = /^\/api\/jobs\/(job-[a-z0-9-]+)$/.exec(p);
+        if (method === "GET" && m2) {
+          const runner = await getRunner();
+          const job = runner.get(m2[1]);
+          if (!job) return send(res, 404, { ok: false, code: "JOB_NOT_FOUND", error: "job 不存在" });
+          return send(res, 200, { ok: true, job });
+        }
+        m2 = /^\/api\/jobs\/(job-[a-z0-9-]+)\/cancel$/.exec(p);
+        if (method === "POST" && m2) {
+          const runner = await getRunner();
+          const job = runner.cancel(m2[1]);
+          if (!job) return send(res, 404, { ok: false, code: "JOB_NOT_FOUND", error: "job 不存在" });
+          return send(res, 200, { ok: true, job });
+        }
+        m2 = /^\/api\/jobs\/(job-[a-z0-9-]+)\/stream$/.exec(p);
+        if (method === "GET" && m2) {
+          const runner = await getRunner();
+          const job = runner.get(m2[1]);
+          if (!job) return send(res, 404, { ok: false, code: "JOB_NOT_FOUND", error: "job 不存在" });
+          res.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store", Connection: "keep-alive" });
+          const sendSnap = (snap) => res.write(`event: job\ndata: ${JSON.stringify(snap)}\n\n`);
+          sendSnap(job);
+          const terminal = (st) => ["succeeded", "failed", "cancelled"].includes(st);
+          if (terminal(job.status)) {
+            res.end();
+            return;
+          }
+          let unsub = null;
+          unsub = runner.subscribe(job.id, (snap) => {
+            sendSnap(snap);
+            if (terminal(snap.status)) {
+              if (unsub) unsub();
+              res.end();
+            }
+          });
+          req.on("close", () => {
+            if (unsub) unsub();
+          });
+          return;
+        }
         m = /^\/api\/features\/([a-z0-9][a-z0-9-]*)\/(approve|reject)$/.exec(p);
         if (method === "POST" && m) {
           const feature = m[1];
@@ -301,7 +503,7 @@ export function createServer({ root, cfg = null, token, webDir = WEB_DIR }) {
 
       return send(res, 404, { ok: false, code: "NOT_FOUND", error: "未找到" });
     } catch (e) {
-      if (e instanceof ActionError || e instanceof GateError) return failJson(res, e);
+      if (e instanceof ActionError || e instanceof GateError || typeof e?.status === "number") return failJson(res, e);
       console.error("[ui-flow serve] 未处理错误：", e);
       return send(res, 500, { ok: false, code: "INTERNAL", error: "服务器内部错误" });
     }
@@ -360,7 +562,7 @@ export async function serveCli(args = {}) {
   return server;
 }
 
-const isMain = process.argv[1] && import.meta.url === new URL(`file://${path.resolve(process.argv[1])}`).href;
+const isMain = isMainModule(import.meta.url);
 if (isMain) {
   const args = parseArgs(process.argv.slice(2));
   if (args.help || args.h) {

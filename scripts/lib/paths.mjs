@@ -1,6 +1,7 @@
 // 路径、glob 与文件系统小工具。
 
-import { existsSync, statSync } from "node:fs";
+import { existsSync, realpathSync, statSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { execSync } from "node:child_process";
 
@@ -90,3 +91,12 @@ export function featureFromPath(relPath, cfg) {
 
 export const nowIso = () => new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
 export const today = () => new Date().toISOString().slice(0, 10);
+
+/** 是否为直接执行的入口脚本（用 realpath 比较，兼容 /var→/private/var、/tmp 等符号链接路径） */
+export function isMainModule(metaUrl) {
+  try {
+    return Boolean(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(metaUrl));
+  } catch {
+    return false;
+  }
+}

@@ -12,7 +12,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fail, ok, parseArgs } from "./lib/cli.mjs";
-import { resolveRoot } from "./lib/paths.mjs";
+import { resolveRoot, isMainModule } from "./lib/paths.mjs";
 
 export const TOKEN_OUTPUTS = Object.freeze({
   css: "design/tokens.css",
@@ -174,7 +174,7 @@ export async function writeTokens(root) {
   return Object.keys(outputs).length;
 }
 
-const isMain = process.argv[1] && import.meta.url === new URL(`file://${path.resolve(process.argv[1])}`).href;
+const isMain = isMainModule(import.meta.url);
 if (isMain) {
   const args = parseArgs(process.argv.slice(2));
   const root = resolveRoot(args.root);

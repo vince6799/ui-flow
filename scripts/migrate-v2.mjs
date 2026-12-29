@@ -14,7 +14,7 @@ import { mkdir, readdir, readFile, rename, stat, writeFile } from "node:fs/promi
 import path from "node:path";
 import { fail, ok, parseArgs, parseArgs as _p, warn } from "./lib/cli.mjs";
 import { normalizePlatforms } from "./lib/platforms.mjs";
-import { isFile, nowIso, resolveRoot, today } from "./lib/paths.mjs";
+import { isFile, nowIso, resolveRoot, today, isMainModule } from "./lib/paths.mjs";
 import { parseFrontmatter } from "./lib/brief.mjs";
 
 function legacyVariantPath(relPath, platform) {
@@ -176,7 +176,7 @@ export async function migrateRepo(root, { dryRun = false } = {}) {
   return { ok: errors === 0, changes, warnings, migrated: changes.length };
 }
 
-const isMain = process.argv[1] && import.meta.url === new URL(`file://${path.resolve(process.argv[1])}`).href;
+const isMain = isMainModule(import.meta.url);
 if (isMain) {
   const args = parseArgs(process.argv.slice(2));
   const root = resolveRoot(args.root);

@@ -12,7 +12,7 @@ import { spawnSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { parseArgs, fail, ok } from "./lib/cli.mjs";
 import { loadConfig } from "./lib/config.mjs";
-import { isFile, resolveRoot } from "./lib/paths.mjs";
+import { isFile, resolveRoot, isMainModule } from "./lib/paths.mjs";
 import { PLATFORMS } from "./lib/platforms.mjs";
 import { checkTiers } from "./check-tiers.mjs";
 import { scanImports } from "./scan-imports.mjs";
@@ -128,7 +128,7 @@ export async function verifyPlatforms(root, cfg, { runBuild = false, requireBuil
   return { ok: staticChecks.ok && tscOk && buildsOk, staticChecks, tsc: tscResult, tools: toolState, builds };
 }
 
-const isMain = process.argv[1] && import.meta.url === new URL(`file://${path.resolve(process.argv[1])}`).href;
+const isMain = isMainModule(import.meta.url);
 if (isMain) {
   const args = parseArgs(process.argv.slice(2));
   if (args.help || args.h) {

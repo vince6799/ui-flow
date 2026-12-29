@@ -5,7 +5,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { validate, loadSchema } from "./lib/schema.mjs";
-import { isDir, isFile, toPosix } from "./lib/paths.mjs";
+import { isDir, isFile, toPosix, isMainModule } from "./lib/paths.mjs";
 import { PLATFORMS } from "./lib/platforms.mjs";
 
 const SKIP_FILE = /(^|\/)(index|types|\_[^/]+)\.tsx?$|\.(test|spec|stories|d)\.tsx?$|(^|\/)\_template\//;
@@ -151,7 +151,7 @@ export async function checkTiers(root, cfg) {
   return { ok: violations.length === 0, violations, tiers: counts };
 }
 
-const isMain = process.argv[1] && import.meta.url === new URL(`file://${path.resolve(process.argv[1])}`).href;
+const isMain = isMainModule(import.meta.url);
 if (isMain) {
   const { parseArgs, fail, ok } = await import("./lib/cli.mjs");
   const { loadConfig } = await import("./lib/config.mjs");

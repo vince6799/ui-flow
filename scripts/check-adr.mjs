@@ -13,7 +13,7 @@ import { execSync } from "node:child_process";
 import readline from "node:readline";
 import { parseArgs, fail, ok } from "./lib/cli.mjs";
 import { INIT_HINT, isInitialized, loadConfig } from "./lib/config.mjs";
-import { resolveRoot, isFile } from "./lib/paths.mjs";
+import { resolveRoot, isFile, isMainModule } from "./lib/paths.mjs";
 import { ADR_DIR, AdrActionError, acceptAdr, checkAdrCoverage, syncAdrIndex, validateAdrDir } from "./lib/adr.mjs";
 import { checkToolkitScope } from "./check-scope.mjs";
 
@@ -42,7 +42,7 @@ async function confirmHuman(action) {
   fail(`「${action}」必须由人工执行：请在终端交互运行，或由人工设置 UI_FLOW_HUMAN_CONFIRM=yes`);
 }
 
-const isMain = process.argv[1] && import.meta.url === new URL(`file://${path.resolve(process.argv[1])}`).href;
+const isMain = isMainModule(import.meta.url);
 if (isMain) {
   const args = parseArgs(process.argv.slice(2));
   const root = resolveRoot(args.root);

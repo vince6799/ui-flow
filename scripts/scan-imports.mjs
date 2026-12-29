@@ -6,7 +6,7 @@
 
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import { globToRegExp, matchAny, toPosix } from "./lib/paths.mjs";
+import { globToRegExp, matchAny, toPosix, isMainModule } from "./lib/paths.mjs";
 import { PLATFORMS, PLATFORM_GROUP } from "./lib/platforms.mjs";
 
 const CODE_EXT = new Set([".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs"]);
@@ -243,7 +243,7 @@ export async function scanImports(root, cfg) {
   return { ok: violations.length === 0, violations, scanned: scanned + pkgScanned };
 }
 
-const isMain = process.argv[1] && import.meta.url === new URL(`file://${path.resolve(process.argv[1])}`).href;
+const isMain = isMainModule(import.meta.url);
 if (isMain) {
   const { parseArgs, fail, ok } = await import("./lib/cli.mjs");
   const { loadConfig } = await import("./lib/config.mjs");

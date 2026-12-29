@@ -17,7 +17,7 @@ import path from "node:path";
 import { fail, ok, parseArgs, usage } from "./lib/cli.mjs";
 import { INIT_HINT, isInitialized, loadConfig } from "./lib/config.mjs";
 import { PLATFORMS, defaultPlatformConfig, normalizePlatforms } from "./lib/platforms.mjs";
-import { nowIso, resolveRoot } from "./lib/paths.mjs";
+import { nowIso, resolveRoot, isMainModule } from "./lib/paths.mjs";
 
 const CONFIG_FILE = "ui-flow.config.json";
 
@@ -158,7 +158,7 @@ const USAGE = `ui-flow platforms —— 管理本仓库启用的 UI 平台与待
   remove <p1,p2,...>           移除启用平台（至少保留一个）或取消待办任务
   [--root <repo>]`;
 
-const isMain = process.argv[1] && import.meta.url === new URL(`file://${path.resolve(process.argv[1])}`).href;
+const isMain = isMainModule(import.meta.url);
 if (isMain) {
   const args = parseArgs(process.argv.slice(2));
   const [cmd, value] = args._;

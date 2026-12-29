@@ -8,7 +8,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { execSync } from "node:child_process";
 import { assertGateShape, isApiAllowed, replayHistory } from "./lib/state-machine.mjs";
-import { featureFromApiPath, isFile, matchAny } from "./lib/paths.mjs";
+import { featureFromApiPath, isFile, matchAny, isMainModule } from "./lib/paths.mjs";
 
 export const RULES = Object.freeze({
   R1: "业务 UI 变更夹带 packages/ui/** 或 design/tokens.css",
@@ -121,7 +121,7 @@ export async function checkBoundaries(root, cfg, files, opts = {}) {
   return { ok: violations.length === 0, violations, files };
 }
 
-const isMain = process.argv[1] && import.meta.url === new URL(`file://${path.resolve(process.argv[1])}`).href;
+const isMain = isMainModule(import.meta.url);
 if (isMain) {
   const { parseArgs, fail, ok, usage } = await import("./lib/cli.mjs");
   const { loadConfig } = await import("./lib/config.mjs");

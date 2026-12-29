@@ -1,3 +1,4 @@
+import { isMainModule } from "./lib/paths.mjs";
 // 工具包仓库范围检查（方式 B：在本工具包仓库内开发，只允许工作流相关内容）。
 // 仅对带 `.uiflow-toolkit` 标记的仓库生效；业务仓库（init 安装）自动跳过。
 
@@ -63,7 +64,7 @@ export async function checkToolkitScope(root, files = null) {
   };
 }
 
-const isMain = process.argv[1] && import.meta.url === new URL(`file://${path.resolve(process.argv[1])}`).href;
+const isMain = isMainModule(import.meta.url);
 if (isMain) {
   const { parseArgs, fail, ok } = await import("./lib/cli.mjs");
   const { resolveRoot } = await import("./lib/paths.mjs");

@@ -56,6 +56,7 @@ export async function purgeApiFiles(root, files) {
 
 /** 把 ActionError / GateError 映射为 HTTP 状态码。 */
 export function statusOfError(e) {
+  if (typeof e?.status === "number") return e.status;
   if (e instanceof ActionError) return e.status;
   if (e instanceof GateError) {
     switch (e.code) {

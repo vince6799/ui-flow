@@ -1,6 +1,14 @@
-## 3.0.0-dev — 2026-12-29（v3.0 Code Agent Platform · M13.0 / M13.1）
+## 3.0.0 — 2026-12-29（Code Agent Platform v3.0.0 · M13–M15 交付）
 
-> v3.0 开发中（未发版）；v2.6.0 为上一个发布版本。
+> 发布：仓库内演进为「Code Agent Platform + Workflow Packs」；旧 `ui-flow` 2.x 工作流保留为 `ui-flow pack`（兼容说明与迁移见 `docs/migration-v3.md`，平台说明见 `docs/platform.md`，发布评审见 `docs/reviews/2026-12-29-m15-release-review.md`）。上一个发布版本 v2.6.0。
+
+### M15.3 平台 E2E / 安全回归 / 发布 v3.0.0
+- `tests/platform-e2e.test.mjs`：真实启动 `code-agent serve` + mock OpenAI 兼容 LLM，覆盖 full-dev 全链路（项目 local_dir、需求调研、Grill ≤5 轮、ADR 三域人工 Accept + Agent 名拒绝、下一步决定、Spec 自动 Review、**人工意见 adr-impacting → ADR 重开 + stale → 重新 Accept/Spec v2/Approve**、Coding Plan、TDD red/green 提交证据、Code Review blocker → fix 重跑测试绿 → clean、报告 Unresolved Issues、最终验收）+ events/SSE + React SPA 根路由；**Chrome CDP UI 冒烟**覆盖人工 token 登录、Projects/需求工作台流程图 + 节点侧边栏（操作历史/AI 对话/产物契约）、ui-flow Pack 审阅台、Settings、运行日志 SSE（无 Chrome 环境自动跳过 UI 段）。
+- `backend/tests/test_m15_security.py` 3 例：无/错 token 401（SSE query token 也拒绝）、缺/错 CSRF 403、跨站 Origin 403、人工门禁 confirm + 姓名 + Agent 黑名单（API 与服务层，claude/codex/AGENT/gpt-4/pi）、沙箱路径穿越/绝对路径/符号链接逃逸/白名单外写入/shell 元字符/非白名单命令/git push 拒绝/env 脱敏。
+- CI：调整顺序为 前端构建 → 安装后端依赖 → Node 单元 + 平台 E2E → 后端 pytest（修改 `.github/workflows/ui-gatekeeper.yml`，ADR `platform-0002` 增补 M15.3 说明）。
+- 发布 v3.0.0：根 `package.json`、`backend/app/__init__.py`、`backend/pyproject.toml`（版本 3.0.0 + `pyyaml` 依赖）、`.claude-plugin/plugin.json`；新增 `docs/platform.md`、`docs/migration-v3.md`、`docs/reviews/2026-12-29-m15-release-review.md`；README 增 v3 入口与目录；`package.json` 增 `test:e2e`。
+- 验收：Node **117 passed**、后端 pytest **35 passed**、`npm run check` 全绿；遗留 `docs/adr/platform-0002-platform-web-frontend.md` 保持 Proposed（待人工 Accept，Agent 未自评）。
+
 
 ### M13.0 平台治理（见 `docs/adr/adr-0005-code-agent-platform.md` accepted）
 - 拍板：仓库内 `ui-flow` 演进为「平台 + Workflow Packs」；技术栈 A（Python 3.12 + FastAPI + React/Vite + SQLite 平台内核；Node `scripts/` 保留为 `ui-flow pack` runtime）；M12 前端并入 M15.1。

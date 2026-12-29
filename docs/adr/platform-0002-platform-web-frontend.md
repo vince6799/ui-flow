@@ -59,6 +59,11 @@ M15.1 需要 React + Vite 六页面控制台（Projects / 需求工作台 / Task
 - 既有 API/CLI、ui-flow 门户（4173）与测试保持兼容；版本随 v3.0.0 发布。
 - 新增 `frontend/package-lock.json` 锁定构建依赖。
 
+## M15.3 增补（CI 顺序与发布验证）
+
+- CI 顺序调整为：`Frontend build (React+Vite)` → 安装后端 Python 依赖 → Node 单元测试（含平台 E2E：启动 `code-agent serve` + mock LLM + Chrome CDP UI 冒烟，无 Chrome 时跳过 UI 段）→ 后端 pytest；确保 E2E 运行时 `frontend/dist` 与 FastAPI 依赖已就绪。
+- 新增安全回归测试（token/CSRF/Origin、人工门禁 Agent 名黑名单、沙箱越界/符号链接/shell 元字符/env 脱敏）；发布 v3.0.0 的验证结果记录于 `docs/reviews/2026-12-29-m15-release-review.md`。
+
 ## 回滚
 
 - 删除 `frontend/` 与静态托管分支即可回到 API-only 平台；新增 API 为只读（events/artifacts/SSE），回滚不影响 SQLite 数据与既有功能。

@@ -10,6 +10,29 @@ api-integrator ◀── api_integrated ◀── ui_approved ◀──── ui
    (DOM 锁 · 冲突上报)                 (ui_approved=true 才允许写 api/)
 ```
 
+## v3.0 Code Agent Platform（Web + CLI；M13–M15 已交付）
+
+自 v3.0.0 起，本仓库同时是本地运行的 **Code Agent Platform**：旧的 UI 开发工作流成为其中一个 `ui-flow pack`（下文旧用法全部保留，零改动兼容）。
+
+| 模块 | 说明 |
+|------|------|
+| `backend/` | Python 3.12 + FastAPI + SQLite 内核：LLM profile/本机密钥、项目（local_dir=git 根）、Sub-Agent 沙箱/GitOps/调度、full-dev S0–S10（需求→调研→Grill→ADR 人工 Approve→Spec 自动 Review↔修复→人工归类/失效传播→人工 Approve→Coding Plan→TDD Build→Code Review↔修复→开发报告→人工验收） |
+| `frontend/` | React 18 + Vite 5 控制台（Projects / 需求工作台流程图+节点侧边栏 / Task 看板 / 运行日志 SSE / ui-flow Pack 审阅台 / Settings） |
+| `code-agent` | CLI 与 Web 能力对等（`scripts/code-agent.mjs` 转发 `backend/app/cli.py`）；旧 `ui-flow` 子命令保留 |
+| `ui-flow pack` | 既有 `skills/` `scripts/` `specs/` `packages/ui*` `design/` `web/` 审阅台 |
+
+```bash
+# 平台快速开始
+python3 -m pip install -r backend/requirements-dev.txt
+cd frontend && npm ci && npm run build && cd ..
+PYTHONPATH=backend python3 -m app.cli serve --port 8000    # 终端打印一次性 token；浏览器打开 http://127.0.0.1:8000
+
+# 平台测试（Node 单元 + 平台 E2E + 后端 pytest）
+npm run check && npm test && npm run test:backend
+```
+
+详见 **`docs/platform.md`**（架构/流程/Web/CLI/安全）、**`docs/migration-v3.md`**（从 2.x 迁移与回滚）、**`docs/reviews/2026-12-29-m15-release-review.md`**（v3.0.0 验收与参考 spec 对照）。以下为 `ui-flow pack` 的原有文档，保持不变。
+
 ## 5 分钟上手
 
 > **这是一个 UI 开发 workflow：必须先在使用 UI 开发的仓库（业务仓库）里执行 `init` 初始化它。**
@@ -29,7 +52,7 @@ ui-flow platforms list                            # 已启用 / 待确认任务 
 ui-flow serve [--port 4173]                       # 启动 Server Web 门户：浏览 + review UI + 人工 approve/reject
 
 # 方式 B：在本工具包仓库内开发（只允许开发工作流本身，见下）
-npm test                                   # 32 个用例：状态机 · lint · 扫描器 · CLI · init · 3 worktree 并发 · 跨 Agent 一致性
+npm test                                   # Node 单元 + 平台 E2E：状态机 · lint · 扫描器 · CLI · init · worktree 并发 · 跨 Agent 一致性
 npm run check                              # brief · gate · 裸导入 · 降级登记 · 仓库范围
 bash scripts/worktree.sh my-feature        # 为功能开独立 worktree（多 Agent 并行）
 node scripts/gate.mjs init --feature my-feature
@@ -56,7 +79,10 @@ node scripts/gate.mjs init --feature my-feature
 | `.github/CODEOWNERS` | 基础设施与 gate.json 的评审归属 | M3 |
 | `.claude/skills/` `.agents/skills/` `.cursor/rules/` `AGENTS.md` | 由 `sync-agents.mjs` 生成的跨 Agent 加载产物 | M4 |
 | `tests/` | `node --test`，零依赖 | M4 |
-| `docs/` · `web/` | 接入指南 · 故障排查 · CHANGELOG · ADR（`docs/adr/`，M11）· Server Web 门户单页（`ui-flow serve`，M10） | M5 |
+| `docs/` · `web/` | 接入指南 · 故障排查 · CHANGELOG · ADR（`docs/adr/`，M11）· Server Web 门户单页（`ui-flow serve`，M10）· 平台文档（`platform.md`/`migration-v3.md`） | M5 / M15 |
+| `backend/` | Code Agent Platform 内核（FastAPI + SQLite + full-dev + TDD Build/Code Review/Report） | M13–M15 |
+| `frontend/` | 平台 Web 控制台（React + Vite，六页面）；构建产物 `frontend/dist` 由 FastAPI 托管 | M15 |
+| `scripts/code-agent.mjs` | `code-agent` CLI 包装（转发 Python 内核） | M15 |
 
 ## 四个 Skill
 

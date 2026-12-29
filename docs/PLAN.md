@@ -216,7 +216,7 @@
 
 - [x] **M15.1 Web 前端（含 M12.4–M12.6 并入）**（已完成，2026-12-29）：`frontend/` React 18 + Vite 5 控制台（Projects 新建 local_dir 必填+GitHub 可选+LLM profile/检查；需求工作台全流程操作+**流程图 + 点击节点侧边栏（操作历史/AI 对话评审历史/产物契约）**、人工门禁带「我已人工审阅」+人工姓名；Task 看板含 TDD red/green 证据；运行日志 SSE（fetch+token header）；ui-flow Pack 审阅台页面嵌入/新标签打开 M12 门户保留 approve/reject/waiver/ADR accept/文档编辑/previews/jobs/integrate；Settings LLM profile+并发设置）；FastAPI 托管 `frontend/dist`（`/api/*` 未匹配仍 JSON 404）；新增 `GET /api/projects/:id/events`、`GET .../events/stream`（SSE）、`GET /api/requirements/:id/artifacts`；CI 增前端构建步骤；ADR `platform-0002`（Proposed）；`backend/tests/test_m15_1.py` 3 例（后端合计 29 passed），Node 114 passed。
 - [x] **M15.2 CLI 对等与旧 CLI 兼容**（已完成，2026-12-29）：`backend/app/cli.py` 补齐 `requirement create/list/show/artifacts/accept`、`grill questions/answer/finish/show`、`adr draft/list/accept`、`spec show/next/generate/auto-review/fix/human-review/classify/approve`、`plan generate/start/show`、`review run/fix/list`、`report generate/show/accept`、`run --task`、`status --project/--requirement`、`settings show/update`，保留既有 `project/task/settings llm/serve`；人工动作强制 `--by` + `--confirm human-reviewed`（后端 confirm + Agent 黑名单）；新增 `scripts/code-agent.mjs` 包装（`bin.code-agent`、`npm run cli`）；`backend/tests/test_m15_2.py` 3 例 + `tests/platform-cli.test.mjs`（Node 116 passed）；既有 `ui-flow` 子命令（init/gate/verify-platforms/serve/platforms）与 pack 运行时保持不变。
-- [ ] **M15.3 E2E、安全与发布 v3.0.0**：Chrome CDP E2E 覆盖「新建项目（local_dir+GitHub 可选）→ 需求 → 调研 → Grill → ADR 分域 + 人工 ADR Approve → Spec → 自动 Review ↔ 修复 → 人工意见回 ADR（失效传播）→ 人工 Approve → TDD Build → 全新 Sub-Agent Code Review ↔ 修复 → 开发报告 → 人工验收」+ 流程图/侧边栏 + ui-flow pack 审阅台；安全测试（沙箱越界/shell 白名单/token 隔离/Agent 不能人工审批）；发布 `3.0.0`、CHANGELOG/README/docs（参考 spec 对照 + 旧 ui-flow 兼容说明 + 迁移指南）。
+- [x] **M15.3 E2E、安全与发布 v3.0.0**（已完成，2026-12-29）：`tests/platform-e2e.test.mjs`（启动 `code-agent serve` + mock LLM + 后端全链路：项目/需求/调研/Grill/ADR 人工 Accept/下一步决定/Spec/自动 Review/**人工意见归类 adr-impacting→ADR 重开+stale 重走**/人工 Spec Approve/TDD Build red-green 提交证据/Code Review blocker→fix 重跑测试绿→clean/报告 Unresolved Issues 表/人工验收 + 事件/SSE/React 根路由 + **Chrome CDP UI 冒烟**：登录→流程图/节点侧边栏→pack 审阅台→Settings→运行日志 SSE）；`backend/tests/test_m15_security.py` 3 例覆盖 token/CSRF/Origin/SSE header-only/人工门禁 Agent 黑名单（API+服务层）/沙箱越界/符号链接/shell 元字符/命令白名单/env 脱敏；CI 顺序调整为前端构建→安装后端依赖→Node 单元+E2E→后端 pytest；版本升至 `3.0.0`（根 package/backend pyproject/pyproject pyyaml/plugin）；文档 `docs/platform.md`、`docs/migration-v3.md`、`docs/reviews/2026-12-29-m15-release-review.md`、README/CHANGELOG/backend README；验收：Node 117 passed、后端 35 passed、`npm run check` 全绿；遗留：ADR `platform-0002` 保持 Proposed 待人工 Accept。
 ---
 
 ## 3. 验收标准（Skill/工作流级）
@@ -289,7 +289,7 @@
 
 - [2026-12-29 PLAN 与 ADR 评估](reviews/2026-12-29-plan-adr-review.md)：**P0/P1 已全部处理（见报告 §6 处理结果）** —— `portal-0002` 补记 + accept、`adr-0005` accepted（拍板仓库/技术栈/M12 前端归属，supersedes toolkit-0001/portal-0001）、CI push 兜底、PLAN M13/M14/M15 重排、S6 归类与 TDD 机读证据、验收 #26、2.6.0 发布；M13.0 完成，下一步 M13.1；P2-1/P2-3 延后。原始发现 P0 —— M12 后端提交 `8d65fcf` 缺 `portal-0002` ADR、M13 三个默认决策未拍板、CI 对 main 缺 ADR/边界兜底；P1 —— M13 过大、M12 悬置、S6 归类与 TDD 机读证据未定义、ADR 替代链缺失；处理顺序：补 ADR + CI 兜底 → 拍板 → 重排 M13/M14/M15 → M13.0。
 
-## 5. 实施进度（M1–M11 已交付；M12 后端已交付 2.6.0（前端并入 M15.1）；M13.0 已完成；M13–M15 待开发）
+## 5. 实施进度（M1–M12 已交付；M13–M15 已交付 **v3.0.0**（Code Agent Platform + ui-flow pack）；ADR platform-0002 保持 Proposed 待人工 Accept）
 
 已完成（本次）：
 - [x] `docs/PLAN.md`（本文件）
@@ -342,7 +342,7 @@
 - [x] M14.3 TDD Build（Coding Plan YAML 依赖图；task_runs.red_tests/green_tests 机读门禁）+ 全新 Sub-Agent Code Review 多轮循环 + docs/reports 开发报告（Unresolved Issues 表）+ 人工验收 + 测试
 - [ ] M15.1 Web 前端（React+Vite 六页面 + 流程图/侧边栏 + ui-flow pack 审阅台，M12.4–M12.6 并入）
 - [ ] M15.2 CLI 对等 + 既有 ui-flow 子命令路由到 pack
-- [ ] M15.3 Chrome E2E 全链路 + 安全回归 + 文档 + 发布 v3.0.0
+- [x] M15.3 Chrome E2E 全链路 + 安全回归 + 文档 + 发布 v3.0.0
 
 ## 5.1 后续可选（需环境，已工具化）
 

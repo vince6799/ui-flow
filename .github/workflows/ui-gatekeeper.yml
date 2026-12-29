@@ -71,18 +71,19 @@ jobs:
       - name: Agent shims in sync
         run: node scripts/sync-agents.mjs --check
 
-      - name: Unit tests + worktree concurrency simulation
-        run: npm test
-
       - name: Frontend build (React+Vite)
         run: |
           npm ci --prefix frontend --no-audit --no-fund
           npm run build --prefix frontend
 
+      - name: Install backend dependencies
+        run: python3 -m pip install --quiet -r backend/requirements-dev.txt
+
+      - name: Unit tests + worktree concurrency simulation + platform E2E
+        run: npm test
+
       - name: Backend tests (Python FastAPI kernel)
-        run: |
-          python3 -m pip install --quiet -r backend/requirements-dev.txt
-          PYTHONPATH=backend python3 -m pytest backend/tests -q
+        run: PYTHONPATH=backend python3 -m pytest backend/tests -q
 
   preview:
     name: Mount PR previews

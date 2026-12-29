@@ -312,8 +312,10 @@ def create_app(data_dir: str | None = None, token: str | None = None) -> FastAPI
         get_project(resolved_dir, project_id)
         conn = connect(resolved_dir)
         try:
+            req_task_ids: set[str] = set()
             if requirement_id:
                 rows = conn.execute("SELECT * FROM events WHERE project_id = ? AND id > ? ORDER BY id", (project_id, int(since))).fetchall()
+                req_task_ids = {r["id"] for r in conn.execute("SELECT id FROM tasks WHERE requirement_id = ?", (requirement_id,)).fetchall()}
             else:
                 rows = conn.execute("SELECT * FROM events WHERE project_id = ? AND id > ? ORDER BY id LIMIT ?", (project_id, int(since), int(limit))).fetchall()
         finally:
@@ -325,8 +327,11 @@ def create_app(data_dir: str | None = None, token: str | None = None) -> FastAPI
                 d["payload"] = json.loads(d.get("payload") or "{}")
             except Exception:
                 d["payload"] = {}
-            if requirement_id and d["payload"].get("requirement_id") != requirement_id:
-                continue
+            if requirement_id:
+                payload_req = d["payload"].get("requirement_id") == requirement_id
+                payload_task = d["payload"].get("task_id") in req_task_ids if req_task_ids else False
+                if not payload_req and not payload_task:
+                    continue
             out.append(d)
         return out[: int(limit)]
 

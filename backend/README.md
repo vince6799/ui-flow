@@ -179,3 +179,10 @@ code-agent settings show|update [--max-concurrency 3] [--default-llm-profile <id
 ```
 
 未安装包时可用 `node scripts/code-agent.mjs ...` 或 `PYTHONPATH=backend python3 -m app.cli ...`；`--by` 与 `--confirm human-reviewed` 由后端强制校验（Agent 名黑名单拒绝）。既有 `ui-flow init/gate/verify-platforms/serve/platforms` 保持不变。
+
+## M15.3 / v3.0.0 发布说明
+
+- 版本 3.0.0（`app/__init__.py`、`pyproject.toml` 含 `pyyaml`）；`docs/platform.md`、`docs/migration-v3.md`、`docs/reviews/2026-12-29-m15-release-review.md`。
+- 新增 `GET /api/projects/:id/events`（支持 `since/limit/requirement_id`，requirement 过滤同时匹配其任务事件）、`GET /api/projects/:id/events/stream`（SSE，`follow=0` 可单次读完；仅 header token）、`GET /api/requirements/:id/artifacts`。
+- FastAPI 托管 `frontend/dist`（`/api/*` 未匹配返回 JSON 404；未构建时 `/` 返回构建提示）。
+- 安全回归 `backend/tests/test_m15_security.py` 3 例；平台 E2E `tests/platform-e2e.test.mjs`（全链路 + Chrome CDP UI，无 Chrome 自动跳过 UI 段）；后端共 **35 passed**，Node **117 passed**。

@@ -1,4 +1,6 @@
 * { box-sizing: border-box; }
+/* 关键：作者样式（如 .gate{display:flex}）会覆盖 UA 的 [hidden]{display:none}，必须显式兜底 */
+[hidden] { display: none !important; }
 body {
   margin: 0;
   font-family: "Inter", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;

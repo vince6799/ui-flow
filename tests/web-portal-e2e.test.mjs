@@ -165,6 +165,18 @@ test("Web 门户浏览器 E2E：token 登录 → 浏览详情（截图/本地预
     await cdp.waitFor(sessionId, `!document.querySelector("#token-error").hidden && document.querySelector("#token-error").textContent.includes("token")`);
     await cdp.evalIn(sessionId, `(() => { document.querySelector("#token-input").value = ${JSON.stringify(TOKEN)}; document.querySelector("#token-submit").click(); return true; })()`);
     await cdp.waitFor(sessionId, `!document.querySelector("#app").hidden && document.querySelector("#feature-list").textContent.includes("e2e-demo")`);
+    // 可见性断言：hidden 属性必须真正生效（作者样式 display 不得覆盖，防止遮罩不消失的回归）
+    const vis = await cdp.evalIn(sessionId, `JSON.stringify({
+      gateDisplay: getComputedStyle(document.querySelector("#token-gate")).display,
+      gateVisible: document.querySelector("#token-gate").offsetParent !== null,
+      appDisplay: getComputedStyle(document.querySelector("#app")).display,
+      appVisible: document.querySelector("#app").offsetParent !== null
+    })`);
+    const visObj = JSON.parse(vis);
+    assert.equal(visObj.gateDisplay, "none", "登录后 token 遮罩必须 display:none");
+    assert.equal(visObj.gateVisible, false, "登录后 token 遮罩不可见");
+    assert.notEqual(visObj.appDisplay, "none", "登录后主界面必须可见");
+    assert.equal(visObj.appVisible, true, "登录后主界面必须可见");
 
     // 选择 feature → 详情渲染
     await cdp.evalIn(sessionId, `(() => { document.querySelector(".feature-item").click(); return true; })()`);

@@ -12,6 +12,12 @@
 
 ---
 
+## 2.5.1 — 2025-01（修复：登录后 token 遮罩不消失）
+
+- **`web/styles.css`**：新增全局 `[hidden] { display: none !important; }` —— 此前 `.gate { display: flex; }`（作者样式）覆盖了浏览器默认 `[hidden]{display:none}`，导致登录请求其实成功（`#app` 已填充）但遮罩 `.gate` 永远盖在最上层，视觉上“点进入没反应”。
+- **`tests/web-portal-e2e.test.mjs`**：登录成功后新增可见性断言（`getComputedStyle(#token-gate).display === "none"`、`offsetParent === null`、`#app` 可见），防止仅断言 `hidden` 属性而漏掉视觉遮挡的回归。
+- **`docs/adr/portal-0001`**：补充勘误记录。版本 2.5.1。
+
 ## 2.5.0 — 2025-01（PLAN §5.1 完成：平台验证 · 截图真实执行 · 浏览器 E2E）
 
 - **`scripts/verify-platforms.mjs`**（`ui-flow-verify` / `npm run verify:platforms`）：静态检查（tiers/imports/tokens/包结构）+ 有 tsc 时对 `packages/ui*` 三包 `tsc --noEmit`（新增 `packages/types/peers.d.ts` 最小 peer 类型 shim，tsconfig 去掉 `"types": ["react"]`；`init` OWNED 安装 `packages/types`）+ 工具链矩阵（tsc/cargo/rustc/tauri/gradle/adb/xcrun/xcodebuild）+ `--run-build` 执行 `platforms.<p>.verifyCommand`（`--require-build` 强制），`--json` 机读。

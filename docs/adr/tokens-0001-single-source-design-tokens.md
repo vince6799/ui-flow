@@ -2,7 +2,7 @@
 adr: "tokens-0001"
 title: "设计令牌单一来源与跨平台生成器"
 status: accepted
-date: 2025-01-03
+date: 2026-12-28
 deciders: [vince6799]
 related: [M1, M6]
 retrospective: true

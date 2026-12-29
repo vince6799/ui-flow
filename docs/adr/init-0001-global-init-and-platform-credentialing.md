@@ -2,7 +2,7 @@
 adr: "init-0001"
 title: "全局安装 init 与平台启用/待办任务"
 status: accepted
-date: 2025-01-03
+date: 2026-12-28
 deciders: [vince6799]
 related: [M5, v1.1, M6]
 retrospective: true

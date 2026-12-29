@@ -2,7 +2,7 @@
 adr: "platform-0001"
 title: "协议 v2.0 多平台与 D1–D4 决策（Tauri / React Native / 拆 feature）"
 status: accepted
-date: 2025-01-03
+date: 2026-12-28
 deciders: [vince6799]
 related: [M6, M7, M8, M9]
 retrospective: true

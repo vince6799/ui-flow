@@ -2,7 +2,7 @@
 adr: "portal-0001"
 title: "Server Web 门户与防 Agent 自助审批"
 status: superseded
-date: 2025-01-03
+date: 2026-12-28
 deciders: [vince6799]
 related: [M10]
 superseded_by: ["adr-0005"]

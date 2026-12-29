@@ -2,7 +2,7 @@
 adr: "gate-0001"
 title: "门禁状态机与目录边界规则"
 status: accepted
-date: 2025-01-03
+date: 2026-12-28
 deciders: [vince6799]
 related: [M1, M3, M4, M5]
 retrospective: true

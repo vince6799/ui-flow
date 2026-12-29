@@ -2,7 +2,7 @@
 adr: "adr-0003"
 title: "补齐工作流校验缺口：栈决策 lint、importPatterns、包内导入隔离、approve 复检与门户展示"
 status: accepted
-date: 2025-01-04
+date: 2026-12-29
 deciders: [vince6799]
 related: [M7, M8, M10, "v2.4.1"]
 ---

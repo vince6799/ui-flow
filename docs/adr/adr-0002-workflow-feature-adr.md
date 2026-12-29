@@ -2,7 +2,7 @@
 adr: "adr-0002"
 title: "ui-flow 工作流开发过程也必须遵循 ADR（feature ADR）"
 status: accepted
-date: 2025-01-04
+date: 2026-12-28
 deciders: [vince6799]
 related: [M11, "v2.3 扩展"]
 ---

@@ -2,7 +2,7 @@
 adr: "adr-0001"
 title: "ADR 编号使用 feature 前缀防冲突（<feature>-<NNNN>）"
 status: accepted
-date: 2025-01-04
+date: 2026-12-28
 deciders: [vince6799]
 related: [M11]
 ---

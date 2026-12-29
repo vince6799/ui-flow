@@ -2,7 +2,7 @@
 adr: "adr-0004"
 title: "平台验证与真实执行工具化（tsc/工具链矩阵/截图 --run/浏览器 E2E）"
 status: accepted
-date: 2025-01-05
+date: 2026-12-29
 deciders: [vince6799]
 related: [M7, M8, M10, "v2.5", "PLAN §5.1"]
 ---

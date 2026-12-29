@@ -2,7 +2,7 @@
 adr: "<feature>-0001"   # 需带具体 feature/主题前缀，如 "gate-0001"、"adr-0002"；同一 feature 内序号从 0001 连续
 title: "ADR 标题（动词短语，一句话说清决定）"
 status: proposed
-date: 2025-01-01
+date: 2026-12-29
 deciders: []
 related: []
 # 可选：supersedes: ["gate-0001"] / superseded_by: ["gate-0002"] / retrospective: true

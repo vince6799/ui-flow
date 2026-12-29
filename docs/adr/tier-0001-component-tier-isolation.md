@@ -2,7 +2,7 @@
 adr: "tier-0001"
 title: "组件三级隔离（Tonic → AntD 适配器 → Tonic 风格自建）"
 status: accepted
-date: 2025-01-03
+date: 2026-12-28
 deciders: [vince6799]
 related: [M3, M7]
 retrospective: true

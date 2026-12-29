@@ -64,3 +64,7 @@ retrospective: true
 ## 勘误（v2.5.1）
 
 `web/styles.css` 的 `.gate { display: flex }` 曾覆盖 UA 的 `[hidden]{display:none}`，导致登录后遮罩不消失（DOM 上已登录但视觉无反应）。已增加全局 `[hidden] { display: none !important; }`，并在 `tests/web-portal-e2e.test.mjs` 增加 `getComputedStyle`/`offsetParent` 可见性断言防回归。
+
+## 勘误（v2.5.2）
+
+`draft` 状态不能 approve（仅 ui_ready 可）也不能 reject（状态机只允许 draft→ready）；门户此前在 draft 态仍显示可用 Reject 按钮（点击会 409）。现已在悬停/面板显示 banner 提示并在 draft 禁用 Reject 按钮，避免误导；D3 状态机语义不变。

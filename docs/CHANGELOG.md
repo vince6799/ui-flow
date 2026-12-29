@@ -12,6 +12,11 @@
 
 ---
 
+## 2.5.2 — 2025-01（门户 draft 态审批 UX）
+
+- `web/app.js`：`gate.state === "draft"` 时在审批面板显示 banner「当前 state=draft：需先 ready…draft 状态不可 approve 或 reject」并禁用 Reject 按钮（此前点击会 409），与状态机一致。
+- `tests/server.test.mjs` 增加静态断言；`docs/adr/portal-0001` 勘误。
+
 ## 2.5.1 — 2025-01（修复：登录后 token 遮罩不消失）
 
 - **`web/styles.css`**：新增全局 `[hidden] { display: none !important; }` —— 此前 `.gate { display: flex; }`（作者样式）覆盖了浏览器默认 `[hidden]{display:none}`，导致登录请求其实成功（`#app` 已填充）但遮罩 `.gate` 永远盖在最上层，视觉上“点进入没反应”。

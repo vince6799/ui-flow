@@ -289,6 +289,9 @@
     const blockers = d.auditReport ? Number(d.auditReport.blocker_count ?? 0) : 0;
     const panel = el("div", { class: "card" }, [el("h2", { text: "人工审批（review → approve / reject）" })]);
     panel.appendChild(el("p", { class: "muted", text: "审批只能由人执行：请先人工审阅截图、审计与清单，勾选“我已人工审阅”后提交。记录将写入 gate.json（source: web）。" }));
+    if (gate.state === "draft") {
+      panel.appendChild(el("div", { class: "banner blocker", text: "当前 state=draft：需先由 brief-to-variants 产出变体与四态截图、audit-report 与 feature ADR 并执行 gate.mjs ready；draft 状态不可 approve 或 reject。" }));
+    }
 
     // 共享姓名输入
     const byInput = el("input", { type: "text", placeholder: "你的姓名（写入审批记录）", id: "by-input" });
@@ -341,6 +344,7 @@
     const purge = el("input", { type: "checkbox", id: "reject-purge" });
     const confirm2 = el("input", { type: "checkbox", id: "reject-confirm" });
     const btn2 = el("button", { class: "btn danger", text: "Reject（人工确认）" });
+    if (gate.state === "draft") btn2.disabled = true;
     const msg2 = el("div", { class: "error", hidden: true });
     btn2.addEventListener("click", async () => {
       msg2.hidden = true;

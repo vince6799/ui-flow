@@ -28,7 +28,8 @@
     "serve": "node scripts/server.mjs",
     "capture": "node scripts/capture-previews.mjs",
     "check:adr": "node scripts/check-adr.mjs",
-    "verify:platforms": "node scripts/verify-platforms.mjs"
+    "verify:platforms": "node scripts/verify-platforms.mjs",
+    "test:backend": "PYTHONPATH=backend python3 -m pytest backend/tests -q"
   },
   "bin": {
     "ui-flow": "./scripts/init.mjs",

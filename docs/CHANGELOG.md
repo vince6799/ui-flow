@@ -1,3 +1,20 @@
+## 3.0.0-dev — 2026-12-29（v3.0 Code Agent Platform · M13.0 / M13.1）
+
+> v3.0 开发中（未发版）；v2.6.0 为上一个发布版本。
+
+### M13.0 平台治理（见 `docs/adr/adr-0005-code-agent-platform.md` accepted）
+- 拍板：仓库内 `ui-flow` 演进为「平台 + Workflow Packs」；技术栈 A（Python 3.12 + FastAPI + React/Vite + SQLite 平台内核；Node `scripts/` 保留为 `ui-flow pack` runtime）；M12 前端并入 M15.1。
+- `adr-0005` `supersedes: [toolkit-0001, portal-0001]`（旧 ADR superseded，双向校验通过）；`portal-0002` 补记 M12（accepted）；PLAN 重排为 M13/M14/M15，补 S6 归类机制与 TDD 机读证据、验收 #26；CI 新增 push-to-main 边界/ADR 兜底；发布 2.6.0（M12 后端）。
+
+### M13.1 平台内核骨架（`backend/`）
+- `backend/app/db.py`：SQLite schema（settings、llm_profiles、projects + 预留 requirements、tasks、task_runs、rounds、decisions、events、jobs），WAL + 外键。
+- `backend/app/llm.py`：OpenAI 兼容 `GET {base_url}/models` 连通性检查（urllib 无 SDK、不消费 token、错误脱敏）。
+- `backend/app/profiles.py`：LLM profile 与 settings（`max_concurrency` 默认 3、`default_llm_profile_id`）；API key 仅存 `<data_dir>/secrets.json`（chmod 600），不进 SQLite/响应/日志。
+- `backend/app/projects.py`：项目模型 —— `local_dir` 必填（绝对、可写、全局唯一 409、必须是 git 仓库根；不存在/非 git → 创建并 `git init -b main`；已是某仓库子目录 → `GIT_SUBDIRECTORY` 拒绝且不创建子目录）；`remote_url` 可选（GitHub HTTPS/SSH 校验，仅设置/更新 `origin`，不自动 pull/fetch/push，不存凭据）；创建前校验 LLM profile 与连通性（失败不产生目录/记录）；`check` 复检目录/可写/git 根/remote/LLM。
+- `backend/app/main.py`：FastAPI app 工厂（默认仅 127.0.0.1）；`/api/health`；`/api/session`（csrf）；`/api/projects`（list/create/show/check）；`/api/settings` + `/api/settings/llm-profiles`（list/create/check）；所有写操作需 `X-Platform-Token` + `X-CSRF-Token` + 同源 Origin。
+- `backend/app/cli.py`：`code-agent project create/list/show/check`、`settings llm add/list/check`、`serve`；`backend/pyproject.toml`（console script `code-agent`）。
+- 测试：`backend/tests/test_m13_1.py` 6 例（schema/鉴权/CSRF/密钥脱敏/项目规则/LLM 校验/CLI）；CI 新增 `Backend tests (Python FastAPI kernel)` 步骤。
+
 # Changelog
 
 ## 版本与向后兼容规则

@@ -1,0 +1,146 @@
+"""FastAPI 应用工厂（M13.1）：本地服务，token + CSRF + 同源校验；项目与设置 API。"""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import os
+import secrets
+from typing import Optional
+
+from fastapi import APIRouter, Depends, FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
+
+from . import __version__
+from .db import ensure_data_dir, init_db
+from .errors import AppError
+from .profiles import add_profile, check_profile, get_settings, list_profiles, update_settings
+from .projects import check_project, create_project, get_project, list_projects
+
+
+class ProjectIn(BaseModel):
+    name: Optional[str] = None
+    local_dir: str
+    remote_url: Optional[str] = None
+    llm_profile_id: Optional[str] = None
+
+
+class ProfileIn(BaseModel):
+    name: str
+    base_url: str
+    model: str
+    api_key: Optional[str] = ""
+    supports_tools: bool = True
+    is_default: bool = False
+
+
+class SettingsIn(BaseModel):
+    max_concurrency: Optional[int] = None
+    default_llm_profile_id: Optional[str] = None
+
+
+def create_app(data_dir: str | None = None, token: str | None = None) -> FastAPI:
+    """创建 FastAPI app。data_dir 为平台运行状态目录（默认 ~/.code-agent-studio）；token 缺省取 CODE_AGENT_TOKEN 或随机生成。"""
+    resolved_dir = str(ensure_data_dir(data_dir))
+    init_db(resolved_dir)
+    session_token = token or os.environ.get("CODE_AGENT_TOKEN") or secrets.token_hex(24)
+    csrf = hashlib.sha256(f"code-agent-csrf:{session_token}".encode()).hexdigest()[:24]
+
+    app = FastAPI(title="Code Agent Platform", version=__version__)
+    app.state.data_dir = resolved_dir
+    app.state.token = session_token
+    app.state.csrf = csrf
+
+    @app.exception_handler(AppError)
+    async def handle_app_error(_request: Request, exc: AppError):
+        return JSONResponse(status_code=exc.status, content={"ok": False, "code": exc.code, "error": exc.message})
+
+    @app.exception_handler(RequestValidationError)
+    async def handle_validation(_request: Request, exc: RequestValidationError):
+        return JSONResponse(status_code=422, content={"ok": False, "code": "VALIDATION_ERROR", "error": "请求体校验失败", "details": exc.errors()})
+
+    async def require_auth(request: Request):
+        supplied = request.headers.get("x-platform-token")
+        auth = request.headers.get("authorization") or ""
+        if not supplied and auth.startswith("Bearer "):
+            supplied = auth[7:]
+        if not supplied or not hmac.compare_digest(str(supplied), session_token):
+            raise AppError(401, "UNAUTHORIZED", "缺少或错误的会话 token")
+        if request.method not in ("GET", "HEAD", "OPTIONS"):
+            origin = request.headers.get("origin")
+            host = request.headers.get("host")
+            if origin and host and origin not in (f"http://{host}", f"https://{host}"):
+                raise AppError(403, "BAD_ORIGIN", "Origin 不同源，拒绝写操作")
+            if request.headers.get("x-csrf-token") != csrf:
+                raise AppError(403, "CSRF_REQUIRED", "缺少或错误的 X-CSRF-Token（先在 /api/session 获取）")
+
+    @app.get("/api/health")
+    def health():
+        return {"ok": True, "name": "code-agent-platform", "version": __version__}
+
+    router = APIRouter(prefix="/api", dependencies=[Depends(require_auth)])
+
+    @router.get("/session")
+    def session():
+        return {"ok": True, "csrf": csrf, "platform_version": __version__, "data_dir": resolved_dir}
+
+    @router.get("/projects")
+    def projects_list():
+        return {"ok": True, "projects": list_projects(resolved_dir)}
+
+    @router.post("/projects", status_code=201)
+    def projects_create(body: ProjectIn):
+        p = create_project(resolved_dir, body.model_dump())
+        return {"ok": True, "project": p}
+
+    @router.get("/projects/{project_id}")
+    def projects_show(project_id: str):
+        return {"ok": True, "project": get_project(resolved_dir, project_id)}
+
+    @router.post("/projects/{project_id}/check")
+    def projects_check(project_id: str):
+        res = check_project(resolved_dir, project_id)
+        return {"ok": bool(res["ok"]), "project_id": res["project_id"], "local_dir": res["local_dir"], "checks": res["checks"]}
+
+    @router.get("/settings")
+    def settings_get():
+        return {"ok": True, "settings": get_settings(resolved_dir)}
+
+    @router.post("/settings")
+    def settings_update(body: SettingsIn):
+        s = update_settings(resolved_dir, body.model_dump(exclude_none=True))
+        return {"ok": True, "settings": s}
+
+    @router.get("/settings/llm-profiles")
+    def profiles_list():
+        return {"ok": True, "llm_profiles": list_profiles(resolved_dir)}
+
+    @router.post("/settings/llm-profiles", status_code=201)
+    def profiles_create(body: ProfileIn):
+        prof = add_profile(resolved_dir, body.model_dump())
+        return {"ok": True, "profile": prof}
+
+    @router.post("/settings/llm-profiles/{profile_id}/check")
+    def profiles_check(profile_id: str):
+        res = check_profile(resolved_dir, profile_id)
+        return {"ok": bool(res["ok"]), "check": res}
+
+    app.include_router(router)
+    return app
+
+
+def serve(data_dir: str | None = None, host: str = "127.0.0.1", port: int = 8000, token: str | None = None):
+    """启动本地服务（默认仅 127.0.0.1）。返回实际 token 供 CLI 打印。"""
+    import uvicorn
+
+    session_token = token or os.environ.get("CODE_AGENT_TOKEN") or secrets.token_hex(24)
+    app = create_app(data_dir=data_dir, token=session_token)
+    if host not in ("127.0.0.1", "localhost", "::1"):
+        print(f"! 警告：正在监听 {host}（非本机回环地址），请仅在受信网络临时使用")
+    print(f"code-agent serve 已启动：http://{host if host != '0.0.0.0' else '127.0.0.1'}:{port}")
+    print(f"数据目录：{app.state.data_dir}")
+    print(f"会话 token（一次性，请勿提供给 Agent）：{session_token}")
+    uvicorn.run(app, host=host, port=port, log_level="warning")
+    return session_token

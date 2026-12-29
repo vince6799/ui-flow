@@ -6,3 +6,8 @@ dist/
 coverage/
 # 并发压测产生的临时 worktree
 .wt/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/

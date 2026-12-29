@@ -74,6 +74,11 @@ jobs:
       - name: Unit tests + worktree concurrency simulation
         run: npm test
 
+      - name: Backend tests (Python FastAPI kernel)
+        run: |
+          python3 -m pip install --quiet -r backend/requirements-dev.txt
+          PYTHONPATH=backend python3 -m pytest backend/tests -q
+
   preview:
     name: Mount PR previews
     if: github.event_name == 'pull_request'

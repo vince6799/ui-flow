@@ -84,3 +84,8 @@ supersedes: ["toolkit-0001", "portal-0001"]
 ## 回滚
 
 平台开发不删除任何 ui-flow 脚本/Skill/测试：若平台方向终止，移除 `backend/` `frontend/` `packs/` `cli/` 并恢复 `.uiflow-toolkit` 规则、撤销 `toolkit-0001`/`portal-0001` 的 superseded 状态即可回到 ui-flow v2.x；需新增 ADR 记录。
+
+## 落地记录（M13.0 / M13.1）
+
+- M13.0：本 ADR accepted，`toolkit-0001`/`portal-0001` 置 superseded；`.uiflow-toolkit` 规则更新；2.6.0 发布与 CI push 兜底。
+- M13.1（2026-12-29）：`backend/` 内核骨架落地 —— `db.py`（SQLite schema）、`llm.py`（OpenAI 兼容 /models 连通性）、`profiles.py`（LLM profile + settings + `secrets.json` 0600）、`projects.py`（`local_dir` 必填/唯一/git 根/自动 `git init -b main`/子目录拒绝；`remote_url` 可选仅设 `origin` 不自动推拉）、`main.py`（token+CSRF+Origin 鉴权 + 项目/设置 API）、`cli.py`（`project create/list/show/check`、`settings llm add/list/check`、`serve`）；`backend/tests` pytest 6 例通过；CI 新增 Backend tests 步骤。

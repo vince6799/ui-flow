@@ -6,6 +6,11 @@
 - 拍板：仓库内 `ui-flow` 演进为「平台 + Workflow Packs」；技术栈 A（Python 3.12 + FastAPI + React/Vite + SQLite 平台内核；Node `scripts/` 保留为 `ui-flow pack` runtime）；M12 前端并入 M15.1。
 - `adr-0005` `supersedes: [toolkit-0001, portal-0001]`（旧 ADR superseded，双向校验通过）；`portal-0002` 补记 M12（accepted）；PLAN 重排为 M13/M14/M15，补 S6 归类机制与 TDD 机读证据、验收 #26；CI 新增 push-to-main 边界/ADR 兜底；发布 2.6.0（M12 后端）。
 
+### M13.3 最小闭环：任务 API/CLI（`backend/`）
+- API：`GET/POST /api/projects/{id}/tasks`、`GET /api/tasks/{id}`（任务 + runs）、`POST /api/tasks/{id}/run`（同步执行，`max_steps` 可选）；沿用 token+CSRF 鉴权与统一错误格式。
+- CLI：`code-agent task create/list/show/run`（`--file`/`--depends-on`/`--allowed-command` 可重复；`--json` 机读；run 失败/已完成返回非零）。
+- 测试 `backend/tests/test_m13_3.py` 3 例（API 全闭环、CLI 端到端、LLM 超时）；后端 pytest 共 15 passed。M13（M13.0–M13.3）完成。
+
 ### M13.2 Agent Loop / 工具沙箱 / Git 调度（`backend/`）
 - `llm.chat_completion`：OpenAI 兼容 `/chat/completions`（tools/tool_calls、SSE 流式聚合 content/tool_calls deltas、408/409/429/5xx 重试、超时、错误脱敏）。
 - `Sandbox`：`read_file`/`write_file`/`edit_file`（仅限 Task `files` 白名单；路径穿越/绝对路径/符号链接逃逸 `SandboxViolation` 并记录 violations）；`glob`/`grep`；`run_shell`（shlex 分词后拒绝 `; && || | > <` 等操作符与 `` ` ``/`$(`，命令前缀必须在 `allowed_commands` 白名单，env 仅白名单变量、不含 API Key/会话 token）；不提供 git 工具。

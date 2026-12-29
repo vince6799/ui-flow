@@ -18,6 +18,7 @@ from .errors import AppError
 from .main import serve as run_serve
 from .profiles import add_profile, check_profile, list_profiles
 from .projects import check_project, create_project, get_project, list_projects
+from .tasks import create_task, get_task, list_task_runs, list_tasks, run_task
 
 
 def _data_dir(args) -> str:
@@ -47,6 +48,26 @@ def _print(obj, as_json: bool) -> None:
         print(f"项目检查：{'通过' if obj['ok'] else '未通过'}  {obj['local_dir']}")
         for k, v in obj["checks"].items():
             print(f"  {'✓' if v.get('ok') else '✗'} {k}" + (f" — {v.get('detail') or v.get('error') or ''}" if (v.get('detail') or v.get('error')) else ""))
+    elif "tasks" in obj:
+        for tsk in obj["tasks"]:
+            print(f"{tsk['id']}  {tsk['status']}  {tsk['title']}  branch={tsk.get('branch') or '-'}  files={','.join(tsk.get('files') or [])}")
+        if not obj["tasks"]:
+            print("（暂无任务）")
+    elif "task" in obj:
+        tsk = obj["task"]
+        print(f"任务 {tsk['id']}  [{tsk['status']}]  {tsk['title']}")
+        print(f"  分支: {tsk.get('branch') or '-'}  worktree: {tsk.get('worktree_path') or '-'}")
+        print(f"  files: {', '.join(tsk.get('files') or []) or '（无）'}  depends_on: {', '.join(tsk.get('depends_on') or []) or '（无）'}")
+        for run in obj.get("runs") or []:
+            print(f"  run#{run['round']} {run['status']} commit={run.get('commit_sha') or '-'} {run.get('started_at') or ''}")
+    elif "result" in obj:
+        r = obj["result"]
+        print(f"任务运行结果: {r['task_id']}  {r['status']}  round={r.get('round')}  commit={r.get('commit') or '-'}")
+        print(f"  branch={r.get('branch')}  worktree={r.get('worktree')}")
+        if r.get("violations"):
+            print(f"  沙箱违规: {len(r['violations'])}（{', '.join(v['code'] for v in r['violations'])}）")
+        if r.get("output"):
+            print(f"  output: {str(r['output'])[:300]}")
     elif "profile" in obj:
         pr = obj["profile"]
         print(f"LLM profile {pr['id']}  {pr['name']}  model={pr['model']}  base_url={pr['base_url']}  key={'已保存' if pr.get('has_key') else '未设置'}  default={pr.get('is_default')}")
@@ -85,6 +106,31 @@ def _build_parser() -> argparse.ArgumentParser:
             pp.add_argument("project_id")
         pp.add_argument("--data-dir", default=None)
         pp.add_argument("--json", action="store_true")
+
+    p_task = sub.add_parser("task", help="任务管理（创建/运行/查看）")
+    ptsub = p_task.add_subparsers(dest="action")
+    tl = ptsub.add_parser("list", help="列出项目的任务")
+    tl.add_argument("--project", required=True)
+    tl.add_argument("--data-dir", default=None)
+    tl.add_argument("--json", action="store_true")
+    tc_ = ptsub.add_parser("create", help="创建任务（queued）")
+    tc_.add_argument("--project", required=True)
+    tc_.add_argument("--title", required=True)
+    tc_.add_argument("--prompt", default=None)
+    tc_.add_argument("--file", dest="files", action="append", default=[])
+    tc_.add_argument("--depends-on", dest="depends_on", action="append", default=[])
+    tc_.add_argument("--allowed-command", dest="allowed_commands", action="append", default=[])
+    tc_.add_argument("--data-dir", default=None)
+    tc_.add_argument("--json", action="store_true")
+    ts_ = ptsub.add_parser("show", help="查看任务与 runs")
+    ts_.add_argument("task_id")
+    ts_.add_argument("--data-dir", default=None)
+    ts_.add_argument("--json", action="store_true")
+    tr_ = ptsub.add_parser("run", help="执行任务（同步，使用项目默认 LLM profile）")
+    tr_.add_argument("task_id")
+    tr_.add_argument("--max-steps", dest="max_steps", type=int, default=8)
+    tr_.add_argument("--data-dir", default=None)
+    tr_.add_argument("--json", action="store_true")
 
     p_set = sub.add_parser("settings", help="平台设置")
     pss = p_set.add_subparsers(dest="action")
@@ -141,6 +187,31 @@ def main(argv: list[str] | None = None) -> int:
                 res = check_project(dd, getattr(args, "project_id"))
                 _print(res, as_json)
                 return 0 if res["ok"] else 1
+        if args.cmd == "task":
+            if args.action is None:
+                parser.parse_args(["task", "--help"])
+                return 2
+            dd = _data_dir(args)
+            as_json = bool(getattr(args, "json", False))
+            if args.action == "list":
+                _print({"ok": True, "tasks": list_tasks(dd, args.project)}, as_json)
+                return 0
+            if args.action == "create":
+                spec = {"title": args.title, "prompt": args.prompt, "files": args.files or [], "depends_on": args.depends_on or []}
+                if args.allowed_commands:
+                    spec["allowed_commands"] = args.allowed_commands
+                task = create_task(dd, args.project, spec)
+                _print({"ok": True, "task": task}, as_json)
+                return 0
+            if args.action == "show":
+                task = get_task(dd, args.task_id)
+                _print({"ok": True, "task": task, "runs": list_task_runs(dd, args.task_id)}, as_json)
+                return 0
+            if args.action == "run":
+                task = get_task(dd, args.task_id)
+                res = run_task(dd, task["project_id"], args.task_id, max_steps=args.max_steps)
+                _print({"ok": True, "result": res}, as_json)
+                return 0 if res["status"] == "succeeded" else 1
         if args.cmd == "settings" and getattr(args, "action", None) == "llm":
             dd = _data_dir(args)
             as_json = bool(getattr(args, "json", False))

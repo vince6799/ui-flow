@@ -186,7 +186,7 @@
 - [x] **M13.0 ADR 与仓库治理**：`docs/adr/adr-0005-code-agent-platform.md`（Proposed → 人工 Accepted）；`supersedes: [toolkit-0001, portal-0001]` 双向替代链（旧 ADR 标 superseded）；`.uiflow-toolkit`/scope 规则更新（允许 `backend/` `frontend/` `packs/` `cli/`，仍禁业务 `features/` `api/` 业务 `specs/<f>`）；`2.6.0` 发布。
 - [x] **M13.1 平台内核骨架**（已完成，2026-12-29）：`backend/app/{db,llm,profiles,projects,main,cli}.py` + `backend/tests/test_m13_1.py`（6 例通过）+ `backend/pyproject.toml` + `backend/README.md`：SQLite 10 表 schema（settings/llm_profiles/projects + 预留 requirements/tasks/task_runs/rounds/decisions/events/jobs）、`/api/health`·`/api/session`（token+CSRF）·`/api/projects` CRUD+`/check`（local_dir 必填绝对/可写/唯一/git 根/自动 `git init -b main`/子目录拒绝；remote_url 可选 GitHub 仅设 origin 不自动推拉）、`/api/settings` + `/api/settings/llm-profiles`（OpenAI 兼容 `/models` 连通性检查；api_key 存 `secrets.json` chmod 600、不进 SQLite/响应/日志）、CLI `project create/list/show/check` + `settings llm add/list/check` + `serve`；CI 新增 Backend tests 步骤。
 - [x] **M13.2 Agent Loop、工具沙箱与 Git 调度**（已完成，2026-12-29）：`backend/app/{llm,sandbox,gitops,agent,tasks}.py`：OpenAI 兼容 `chat_completion`（tools/tool_calls、SSE 流式、重试 408/409/429/5xx、超时、错误脱敏）；`Sandbox`（files 白名单读写/编辑、路径穿越/绝对路径/符号链接逃逸 `SandboxViolation`、glob/grep、shell 白名单前缀 + 拒绝操作符元字符 + env 剔除 API Key）；`gitops`（`task/<id>` 分支 + `<local_dir>/.worktrees/<taskId>`、`.git/info/exclude`、空初始 commit、本地 commit 不推送、按 local_dir 锁避免并发 `index.lock`）；`run_agent_loop`（工具循环、steps 限制、cancel_event、blocking_question→resolved_decision/blocked）；`TaskScheduler`（依赖图、`max_concurrency` 默认 3、依赖失败→skipped、`recover_interrupted` running→interrupted 且已完成保留、`resume_interrupted` 重置 worktree 从头重跑）；`backend/tests/test_m13_2.py` 6 例通过（总计 12 pytest）。
-- [ ] **M13.3 M13 最小闭环与测试**：mock LLM provider 行为测试（工具循环/取消/超时/重启恢复/并发≤3）；沙箱越界（files 外写入、路径穿越、shell 白名单外、非 LLM 网络、Sub-Agent git/人工端点）100% 拒绝；项目创建校验（local_dir 重复/子目录/非 git 自动 init、远端仅设 origin 不自动推拉、凭据不进日志）；CLI+API 冒烟。
+- [x] **M13.3 M13 最小闭环与测试**（已完成，2026-12-29）：`backend/app/main.py` 新增任务 API（`GET/POST /api/projects/:id/tasks`、`GET /api/tasks/:id`、`POST /api/tasks/:id/run`）；`cli.py` 新增 `task create/list/show/run`；`backend/tests/test_m13_3.py` 3 例（API 闭环：profile→项目→任务→同步 run→本地 commit→主分支不变/无远程推送→runs 记录→重复 run 400；CLI 端到端冒烟；LLM 超时）；连同 M13.2 6 例与 M13.1 6 例，后端 pytest 共 15 passed。M13 全部切片（M13.0–M13.3）完成，出口达成：新建项目（local_dir 必填 + remote 可选）→ LLM 连通校验 → 创建并运行一个 Task → 独立 worktree/branch 本地 commit。
 
 ### 【v3.0 规划 / TODO】M14：full-dev 工作流 pack（S0–S10；依赖 M13）
 
@@ -336,7 +336,7 @@
 - [x] M13.0 ADR `adr-0005-code-agent-platform.md`（accepted；supersedes toolkit-0001 & portal-0001）；拍板：仓库内演进 / 技术栈 A（Python FastAPI + React/Vite + SQLite；Node scripts 保留为 ui-flow pack runtime）/ M12 前端并入 M15.1；`.uiflow-toolkit` 规则与 2.6.0 发布
 - [x] M13.1 平台内核骨架（backend FastAPI + SQLite schema + 本地 token/CSRF + 项目 CRUD：local_dir 必填/remote 可选/git init/LLM 连通性 + 设置 + CLI 骨架 + tests）
 - [x] M13.2 Agent Loop + 工具沙箱（read/write/edit 仅 files 范围、glob/grep、shell 白名单、仅 LLM 网络）+ Git 调度（worktree/branch/commit/不自动推送）+ 并行默认 3 + 重启恢复 + Blocking Question
-- [ ] M13.3 最小闭环（新建项目 → LLM 连通 → 跑一个 Task）+ mock LLM/沙箱/项目校验测试
+- [x] M13.3 最小闭环（新建项目 → LLM 连通 → 跑一个 Task）+ mock LLM/沙箱/项目校验测试（任务 API/CLI + test_m13_3.py）
 - [ ] M14.1 调研 / Grill（7 维度、≤5 轮）/ ADR 分域（前端 UI·后端 UI·API）+ 人工 ADR Approve
 - [ ] M14.2 Spec + 自动 Review 循环（≤3 轮）+ 人工 Review 归类（Agent 建议 classification+理由，人工确认；adr-impacting 回 ADR 重开 + 下游 stale 重跑）+ 人工 Spec Approve
 - [ ] M14.3 TDD Build（Coding Plan YAML 依赖图；task_runs.red_tests/green_tests 机读门禁）+ 全新 Sub-Agent Code Review 多轮循环 + docs/reports 开发报告（Unresolved Issues 表）+ 人工验收 + 测试

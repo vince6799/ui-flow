@@ -69,3 +69,26 @@ app/tests        test_m13_2.py：LLM 流式/工具 calls/重试；沙箱白名�
 ```bash
 PYTHONPATH=backend python3 -m pytest backend/tests -q      # 12 passed（M13.1 6 + M13.2 6）
 ```
+
+## M13.3 新增：任务 API / CLI（最小闭环）
+
+API（均需 `X-Platform-Token`；写需 `X-CSRF-Token`）：
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | `/api/projects/{project_id}/tasks` | 任务列表 |
+| POST | `/api/projects/{project_id}/tasks` | 创建任务 `{title, prompt?, files?, depends_on?, allowed_commands?}` → 201 queued |
+| GET | `/api/tasks/{task_id}` | 任务 + runs（round/status/commit_sha/output） |
+| POST | `/api/tasks/{task_id}/run` | 同步执行任务 `{max_steps?}`（默认 8）→ `{result:{status,commit,branch,worktree,...}}` |
+
+CLI：
+
+```bash
+PYTHONPATH=backend python3 -m app.cli task create --project <pid> --title "README" --prompt "write_file:README.md" --file README.md --json
+PYTHONPATH=backend python3 -m app.cli task list --project <pid> --json
+PYTHONPATH=backend python3 -m app.cli task show <task-id> --json
+PYTHONPATH=backend python3 -m app.cli task run <task-id> [--max-steps 8] --json
+```
+
+最小闭环：`settings llm add` → `project create --dir <local_dir> [--remote github]` → `task create` → `task run` → 任务分支 `task/<id>` 本地 commit（不推送）+ run 记录。
+测试：`backend/tests/test_m13_3.py`（API 闭环/CLI 端到端/LLM 超时）；后端合计 15 passed。

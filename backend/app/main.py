@@ -18,6 +18,7 @@ from .db import ensure_data_dir, init_db
 from .errors import AppError
 from .profiles import add_profile, check_profile, get_settings, list_profiles, update_settings
 from .projects import check_project, create_project, get_project, list_projects
+from .tasks import create_task, get_task, list_task_runs, list_tasks, run_task
 
 
 class ProjectIn(BaseModel):
@@ -39,6 +40,18 @@ class ProfileIn(BaseModel):
 class SettingsIn(BaseModel):
     max_concurrency: Optional[int] = None
     default_llm_profile_id: Optional[str] = None
+
+
+class TaskIn(BaseModel):
+    title: str
+    prompt: Optional[str] = None
+    files: Optional[list[str]] = None
+    depends_on: Optional[list[str]] = None
+    allowed_commands: Optional[list[str]] = None
+
+
+class TaskRunIn(BaseModel):
+    max_steps: int = 8
 
 
 def create_app(data_dir: str | None = None, token: str | None = None) -> FastAPI:
@@ -112,6 +125,27 @@ def create_app(data_dir: str | None = None, token: str | None = None) -> FastAPI
     def settings_update(body: SettingsIn):
         s = update_settings(resolved_dir, body.model_dump(exclude_none=True))
         return {"ok": True, "settings": s}
+
+    @router.get("/projects/{project_id}/tasks")
+    def project_tasks(project_id: str):
+        return {"ok": True, "project_id": project_id, "tasks": list_tasks(resolved_dir, project_id)}
+
+    @router.post("/projects/{project_id}/tasks", status_code=201)
+    def project_tasks_create(project_id: str, body: TaskIn):
+        task = create_task(resolved_dir, project_id, body.model_dump(exclude_none=True))
+        return {"ok": True, "task": task}
+
+    @router.get("/tasks/{task_id}")
+    def task_show(task_id: str):
+        task = get_task(resolved_dir, task_id)
+        return {"ok": True, "task": task, "runs": list_task_runs(resolved_dir, task_id)}
+
+    @router.post("/tasks/{task_id}/run")
+    def task_run(task_id: str, body: TaskRunIn | None = None):
+        task = get_task(resolved_dir, task_id)
+        max_steps = body.max_steps if body is not None else 8
+        res = run_task(resolved_dir, task["project_id"], task_id, max_steps=max_steps)
+        return {"ok": True, "result": res}
 
     @router.get("/settings/llm-profiles")
     def profiles_list():

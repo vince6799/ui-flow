@@ -74,6 +74,11 @@ jobs:
       - name: Unit tests + worktree concurrency simulation
         run: npm test
 
+      - name: Frontend build (React+Vite)
+        run: |
+          npm ci --prefix frontend --no-audit --no-fund
+          npm run build --prefix frontend
+
       - name: Backend tests (Python FastAPI kernel)
         run: |
           python3 -m pip install --quiet -r backend/requirements-dev.txt

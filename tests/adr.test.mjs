@@ -84,11 +84,11 @@ test("本仓库 ADR：回填 8 篇（feature 前缀）+ adr-0001，格式/索引
   const cfg = await loadConfig(REPO);
   const r = await validateAdrDir(REPO, { adrDir: ADR_DIR, cfg });
   assert.equal(r.ok, true, r.errors.join("\n"));
-  assert.equal(r.adrs.length, 14);
+  assert.equal(r.adrs.length, 15);
   const ids = r.adrs.map((a) => a.adr).sort();
   assert.deepEqual(ids, [
     "adr-0001", "adr-0002", "adr-0003", "adr-0004", "adr-0005", "contracts-0001", "gate-0001", "init-0001", "platform-0001",
-    "portal-0001", "portal-0002", "tier-0001", "tokens-0001", "toolkit-0001",
+    "platform-0002", "portal-0001", "portal-0002", "tier-0001", "tokens-0001", "toolkit-0001",
   ]);
   // 替代链：toolkit-0001 与 portal-0001 已被 adr-0005 取代
   for (const oldId of ["toolkit-0001", "portal-0001"]) {
@@ -99,7 +99,11 @@ test("本仓库 ADR：回填 8 篇（feature 前缀）+ adr-0001，格式/索引
   // 每个编号都带 feature 前缀（<feature>-<NNNN>）
   assert.ok(r.adrs.every((a) => /^[a-z0-9][a-z0-9-]*-\d{4}$/.test(a.adr)));
   assert.equal(r.adrs.filter((a) => a.retrospective).length, 8);
-  assert.ok(r.adrs.filter((a) => a.status !== "superseded").every((a) => a.status === "accepted" && a.deciders.includes("vince6799")));
+  assert.ok(r.adrs.filter((a) => a.status === "accepted").every((a) => a.deciders.includes("vince6799")));
+  // M15 进行中：允许 proposed ADR（deciders 必须为非空的非 Agent 占位，不能自评 Accepted）
+  for (const a of r.adrs.filter((x) => x.status === "proposed")) {
+    assert.ok(a.deciders.length > 0 && !a.deciders.some((d) => /claude|codex|agent/i.test(d)), `${a.adr} deciders 非法`);
+  }
   assert.equal(r.adrs.filter((a) => a.status === "superseded").length, 2);
   assert.ok(ADR_REQUIRED_GLOBS.includes("scripts/lib/**") && ADR_REQUIRED_GLOBS.includes("skills/**") && ADR_REQUIRED_GLOBS.includes("specs/_schemas/**"));
 });
@@ -216,7 +220,7 @@ test("ADR 索引一致性：未同步被拦；--sync-index 同步后通过；渲
   let r = await validateAdrDir(d, { adrDir: ADR_DIR, cfg });
   assert.ok(r.errors.some((e) => e.includes("索引与 ADR 文件不一致")), r.errors.join("\n"));
   const n = await syncAdrIndex(d);
-  assert.equal(n, 15);
+  assert.equal(n, 16);
   r = await validateAdrDir(d, { adrDir: ADR_DIR, cfg });
   assert.equal(r.ok, true, r.errors.join("\n"));
   const readme = await readFile(path.join(d, ADR_DIR, "README.md"), "utf8");

@@ -6,6 +6,11 @@
 - 拍板：仓库内 `ui-flow` 演进为「平台 + Workflow Packs」；技术栈 A（Python 3.12 + FastAPI + React/Vite + SQLite 平台内核；Node `scripts/` 保留为 `ui-flow pack` runtime）；M12 前端并入 M15.1。
 - `adr-0005` `supersedes: [toolkit-0001, portal-0001]`（旧 ADR superseded，双向校验通过）；`portal-0002` 补记 M12（accepted）；PLAN 重排为 M13/M14/M15，补 S6 归类机制与 TDD 机读证据、验收 #26；CI 新增 push-to-main 边界/ADR 兜底；发布 2.6.0（M12 后端）。
 
+### M15.1 平台 Web 控制台（React + Vite，含 M12 审阅台并入）
+- 新增 `frontend/`：React 18 + Vite 5（独立 `package.json`/lockfile，根 package 保持零运行时依赖）；六页面：Projects、需求工作台（流程图 + 节点侧边栏：操作历史/AI 对话评审历史/产物契约 + 全流程阶段操作与人工门禁 confirm 勾选）、Task 看板（TDD red/green 证据）、运行日志（fetch SSE + token header）、ui-flow Pack 审阅台（嵌入/跳转 M12 门户）、Settings（LLM profile/并发）。
+- 后端新增 `GET /api/projects/:id/events`、`GET /api/projects/:id/events/stream`（SSE，支持 since/follow）、`GET /api/requirements/:id/artifacts`（产物读取含路径穿越防护，payload 解析）；FastAPI 托管 `frontend/dist` 与 SPA 回落，`/api/*` 未匹配仍 JSON 404；未构建时根路由返回提示。
+- CI：新增 `Frontend build (React+Vite)`（`npm ci --prefix frontend` + `npm run build --prefix frontend`）；ADR `platform-0002-platform-web-frontend.md`（Proposed，deciders pending-review）；`backend/tests/test_m15_1.py` 3 例；后端 29 passed，Node 114 passed。
+
 ### M14.3 full-dev S8–S10：TDD Build / Code Review↔修复 / 开发报告 / 人工最终验收（`backend/`）
 - 新增 `backend/app/build.py`：Coding Plan Markdown+YAML 解析校验（字段/依赖存在/无环/`test_command` 前缀白名单）、`generate_coding_plan`、`start_build`（依赖图创建 TDD tasks 调 TaskScheduler）、`get_build`；`code_review`（全新 Sub-Agent、`docs/review/code-r<N>.json`、≤3 轮、第 3 轮 blocker 升级 `code_review_escalated`、非法 502 `CODE_REVIEW_INVALID`）、`fix_code_review`（冻结 RED 测试文件、修后必须重跑测试全绿并提交 fix commit、`CODE_FIX_TESTS_FAILED`）、`get_code_reviews`；`generate_report`（`docs/reports/<rid>.md` 含概览/ADR/Spec Review/任务提交/TDD 证据/Code Review/测试结果/Unresolved Issues 表，支持 report_ready/升级/build_failed）、`accept_requirement`（人工 confirm+姓名+Agent 名拒绝；unresolved 需 `waive_unresolved=true`；`final_acceptance` decision）。
 - `tasks.py`：新增 `run_tdd_task`（RED 仅写测试→测试必须失败→提交 red；GREEN 冻结测试→实现→测试 exit 0 全绿→提交 green；`red_tests/green_tests` 机读 JSON 证据，失败码 `TDD_RED_NOT_FAILING/TDD_NO_TESTS/TDD_GREEN_FAILED/TDD_NO_IMPL_FILES` 等）；TaskScheduler 自动按 `tdd` 分发；`create_task` 支持 `requirement_id/plan_id/tdd/test_command`。

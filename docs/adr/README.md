@@ -75,6 +75,7 @@ node scripts/check-adr.mjs --label adr-not-needed   # 放行非架构性 PR（�
 | gate-0001 | 门禁状态机与目录边界规则 | accepted | 2025-01-03 | M1, M3, M4, M5 | [gate-0001-state-machine-and-boundaries.md](gate-0001-state-machine-and-boundaries.md) |
 | init-0001 | 全局安装 init 与平台启用/待办任务 | accepted | 2025-01-03 | M5, v1.1, M6 | [init-0001-global-init-and-platform-credentialing.md](init-0001-global-init-and-platform-credentialing.md) |
 | platform-0001 | 协议 v2.0 多平台与 D1–D4 决策（Tauri / React Native / 拆 feature） | accepted | 2025-01-03 | M6, M7, M8, M9 | [platform-0001-protocol-v2-multiplatform-and-decisions.md](platform-0001-protocol-v2-multiplatform-and-decisions.md) |
+| platform-0002 | 平台 Web 控制台采用 React+Vite 独立前端并由 FastAPI 托管构建产物 | proposed | 2026-12-29 | adr-0005, portal-0002 | [platform-0002-platform-web-frontend.md](platform-0002-platform-web-frontend.md) |
 | portal-0001 | Server Web 门户与防 Agent 自助审批 | superseded | 2025-01-03 | M10 | [portal-0001-server-web-portal-security-model.md](portal-0001-server-web-portal-security-model.md) |
 | portal-0002 | Server Web 门户完整操作台：受控动作 API + Job 执行器 + 人工/Agent 动作隔离 | accepted | 2026-12-29 | M12, 评估报告 P0-1 | [portal-0002-full-operation-console.md](portal-0002-full-operation-console.md) |
 | tier-0001 | 组件三级隔离（Tonic → AntD 适配器 → Tonic 风格自建） | accepted | 2025-01-03 | M3, M7 | [tier-0001-component-tier-isolation.md](tier-0001-component-tier-isolation.md) |

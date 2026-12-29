@@ -2,19 +2,23 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import hmac
+import json
 import os
 import secrets
+from pathlib import Path
 from typing import Optional
 
 from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import __version__
-from .db import ensure_data_dir, init_db
+from .db import connect, ensure_data_dir, init_db
 from .errors import AppError
 from .profiles import add_profile, check_profile, get_settings, list_profiles, update_settings
 from .projects import check_project, create_project, get_project, list_projects
@@ -304,6 +308,93 @@ def create_app(data_dir: str | None = None, token: str | None = None) -> FastAPI
     def requirement_accept(requirement_id: str, body: HumanActionIn):
         return {"ok": True, **bd.accept_requirement(resolved_dir, requirement_id, body.model_dump())}
 
+    def _events_rows(project_id: str, since: int = 0, limit: int = 200, requirement_id: str | None = None) -> list[dict]:
+        get_project(resolved_dir, project_id)
+        conn = connect(resolved_dir)
+        try:
+            if requirement_id:
+                rows = conn.execute("SELECT * FROM events WHERE project_id = ? AND id > ? ORDER BY id", (project_id, int(since))).fetchall()
+            else:
+                rows = conn.execute("SELECT * FROM events WHERE project_id = ? AND id > ? ORDER BY id LIMIT ?", (project_id, int(since), int(limit))).fetchall()
+        finally:
+            conn.close()
+        out = []
+        for r in rows:
+            d = dict(r)
+            try:
+                d["payload"] = json.loads(d.get("payload") or "{}")
+            except Exception:
+                d["payload"] = {}
+            if requirement_id and d["payload"].get("requirement_id") != requirement_id:
+                continue
+            out.append(d)
+        return out[: int(limit)]
+
+    @router.get("/projects/{project_id}/events")
+    def events_list(project_id: str, since: int = 0, limit: int = 200, requirement_id: Optional[str] = None):
+        return {"ok": True, "project_id": project_id, "events": _events_rows(project_id, since, limit, requirement_id)}
+
+    @router.get("/projects/{project_id}/events/stream")
+    async def events_stream(project_id: str, since: int = 0, follow: int = 1):
+        get_project(resolved_dir, project_id)
+
+        async def gen():
+            cursor = int(since)
+            idle = 0
+            while True:
+                evs = await asyncio.to_thread(_events_rows, project_id, cursor, 500, None)
+                for ev in evs:
+                    cursor = ev["id"]
+                    yield f"event: platform\ndata: {json.dumps(ev, ensure_ascii=False)}\n\n"
+                if not follow:
+                    break
+                if evs:
+                    idle = 0
+                    continue
+                idle += 1
+                if idle % 20 == 0:
+                    yield ": ping\n\n"
+                await asyncio.sleep(0.5)
+
+        return StreamingResponse(gen(), media_type="text/event-stream", headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+
+    @router.get("/requirements/{requirement_id}/artifacts")
+    def requirement_artifacts(requirement_id: str):
+        req = fd.get_requirement(resolved_dir, requirement_id)
+        project = get_project(resolved_dir, req["project_id"])
+        local = Path(project["local_dir"]).resolve()
+        items: list[tuple[str, str]] = []
+
+        def add(kind: str, rel: str | None):
+            if rel and (kind, rel) not in items:
+                items.append((kind, rel))
+
+        add("research", req.get("research_path") or f"docs/research/{requirement_id}.md")
+        add("grill", f"docs/grill/{requirement_id}.md")
+        for a in fd._adr_rows(resolved_dir, requirement_id):
+            add("adr", a["path"])
+        add("spec", req.get("spec_path") or f"docs/spec/{requirement_id}.md")
+        add("coding_plan", bd._plan_path(requirement_id))
+        for r in fd._round_rows(resolved_dir, requirement_id, ["spec_auto_review", "human_spec_review", "spec_fix", "report"]):
+            rel = r.get("findings_path")
+            kind = "report" if r["stage"] == "report" else ("human_review" if r["stage"] == "human_spec_review" else ("spec_fix" if r["stage"] == "spec_fix" else "spec_review"))
+            add(kind, rel)
+        for r in bd._json_rounds(resolved_dir, requirement_id, ["code_review"]):
+            add("code_review", r.get("findings_path"))
+        add("report", f"docs/reports/{requirement_id}.md")
+        out = []
+        for kind, rel in items:
+            p = (local / rel.lstrip("/")).resolve()
+            exists = p.is_file() and p.is_relative_to(local)
+            content = None
+            if exists:
+                try:
+                    content = p.read_text(encoding="utf-8", errors="replace")[:20000]
+                except Exception:
+                    content = None
+            out.append({"kind": kind, "path": rel, "exists": bool(exists), "content": content})
+        return {"ok": True, "requirement_id": requirement_id, "stage": req["stage"], "artifacts": out}
+
     @router.get("/settings/llm-profiles")
     def profiles_list():
         return {"ok": True, "llm_profiles": list_profiles(resolved_dir)}
@@ -319,6 +410,30 @@ def create_app(data_dir: str | None = None, token: str | None = None) -> FastAPI
         return {"ok": bool(res["ok"]), "check": res}
 
     app.include_router(router)
+
+    # M15.1：托管 React+Vite 前端构建产物（frontend/dist）；未构建时返回提示
+    dist = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+    if dist.is_dir() and (dist / "index.html").is_file():
+        assets = dist / "assets"
+        if assets.is_dir():
+            app.mount("/assets", StaticFiles(directory=str(assets)), name="assets")
+
+        @app.get("/")
+        def web_index():
+            return FileResponse(str(dist / "index.html"))
+
+        @app.get("/{full_path:path}")
+        def web_spa(full_path: str):
+            if full_path.startswith("api/"):
+                raise AppError(404, "NOT_FOUND", "接口不存在")
+            target = (dist / full_path).resolve()
+            if target.is_file() and target.is_relative_to(dist.resolve()):
+                return FileResponse(str(target))
+            return FileResponse(str(dist / "index.html"))
+    else:
+        @app.get("/")
+        def root_info():
+            return JSONResponse({"ok": True, "name": "code-agent-platform", "version": __version__, "message": "frontend 尚未构建：cd frontend && npm install && npm run build"})
     return app
 
 

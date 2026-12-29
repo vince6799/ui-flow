@@ -214,7 +214,7 @@
 
 ### 【v3.0 规划 / TODO】M15：Web（React+Vite）+ CLI 对等 + packs 合并 + 发布 v3.0.0
 
-- [ ] **M15.1 Web 前端（含 M12.4–M12.6 并入）**：React + Vite 页面 —— Projects（新建项目：local_dir 必填 + GitHub 可选 + LLM 校验）、Project 工作台（需求输入/Grill 问答/PRD）、Design（HLD/LLD/ADR 列表与人工 Approve/Blocking 裁决）、Task 看板（状态/依赖/Review 轮次/残留问题）、运行日志（SSE：Sub-Agent 调用/状态变化/AI 对话）、Settings；**沿用/升级 M12 的流程图 + 点击节点侧边栏（操作历史 / AI 对话历史 / 产物契约）**；**ui-flow pack 审阅台**（保留 approve/reject/waiver/ADR accept/文档编辑/previews 上传/jobs/integrate，M12 前端原计划并入此处）。
+- [x] **M15.1 Web 前端（含 M12.4–M12.6 并入）**（已完成，2026-12-29）：`frontend/` React 18 + Vite 5 控制台（Projects 新建 local_dir 必填+GitHub 可选+LLM profile/检查；需求工作台全流程操作+**流程图 + 点击节点侧边栏（操作历史/AI 对话评审历史/产物契约）**、人工门禁带「我已人工审阅」+人工姓名；Task 看板含 TDD red/green 证据；运行日志 SSE（fetch+token header）；ui-flow Pack 审阅台页面嵌入/新标签打开 M12 门户保留 approve/reject/waiver/ADR accept/文档编辑/previews/jobs/integrate；Settings LLM profile+并发设置）；FastAPI 托管 `frontend/dist`（`/api/*` 未匹配仍 JSON 404）；新增 `GET /api/projects/:id/events`、`GET .../events/stream`（SSE）、`GET /api/requirements/:id/artifacts`；CI 增前端构建步骤；ADR `platform-0002`（Proposed）；`backend/tests/test_m15_1.py` 3 例（后端合计 29 passed），Node 114 passed。
 - [ ] **M15.2 CLI 对等与旧 CLI 兼容**：`code-agent project|requirement|grill|adr|spec|plan|run|review|report|status|serve|settings` 与 Web 能力对等；既有 `ui-flow init/gate/verify-platforms/serve/platforms` 子命令保留并路由到 ui-flow pack。
 - [ ] **M15.3 E2E、安全与发布 v3.0.0**：Chrome CDP E2E 覆盖「新建项目（local_dir+GitHub 可选）→ 需求 → 调研 → Grill → ADR 分域 + 人工 ADR Approve → Spec → 自动 Review ↔ 修复 → 人工意见回 ADR（失效传播）→ 人工 Approve → TDD Build → 全新 Sub-Agent Code Review ↔ 修复 → 开发报告 → 人工验收」+ 流程图/侧边栏 + ui-flow pack 审阅台；安全测试（沙箱越界/shell 白名单/token 隔离/Agent 不能人工审批）；发布 `3.0.0`、CHANGELOG/README/docs（参考 spec 对照 + 旧 ui-flow 兼容说明 + 迁移指南）。
 ---

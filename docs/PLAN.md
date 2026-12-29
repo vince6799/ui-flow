@@ -208,7 +208,7 @@
 **不变式**：① 人工门禁（ADR Approve / Spec Approve / 最终验收）不可被 Agent 替代；② ADR 是源头，影响决策的人工意见必须回 ADR 重走，下游标记 stale 重跑；③ Review 每轮新 Sub-Agent、结构化 findings、只报告；④ TDD 完成条件 = 先有失败 case 且最终全部通过（机读证据）；⑤ 多轮上限可配、超轮升级人工；⑥ 全程事件/轮次/模型/耗时入 SQLite + `docs/reports/`，`interrupted` Task 重启整 Task 重跑；⑦ git 仅调度器执行，推送仅手动。
 
 #### 切片（M14.1 → M14.3）
-- [ ] **M14.1 调研 / Grill / ADR 分域 + 人工 ADR Approve**：S1 调研 Sub-Agent；S2 GrillMe（维度状态、轮次上限、直接生成 PRD、`resolved_decisions`）；S3 ADR 分域模板（前端 UI / 后端 UI / API + data/security）与 **人工 ADR Approve 门禁**（confirm + token + CSRF + 人工姓名 + Agent 名黑名单；Proposed → Accepted；被拒/打回重提）。
+- [x] **M14.1 调研 / Grill / ADR 分域 + 人工 ADR Approve**（已完成，2026-12-29）：`backend/app/full_dev.py` + API 路由：S0 `POST /api/projects/:id/requirements`（写 `docs/requirements/<rid>.md`，自动 S1 调研 → `docs/research/<rid>.md`，失败 stage=research_failed 可 `POST /research` 重试）；S2 GrillMe（`GET /grill`、`POST /grill/questions` 7 维度选择题 ≤5 题/轮、最多 5 轮 `GRILL_ROUNDS_EXCEEDED`、`POST /grill/answers` 记录 `decisions(source=user)` + 7 维度齐备判定、`POST /grill/finish` 未齐备需 `skip=true`“直接生成”否则 `GRILL_INCOMPLETE`，`docs/grill/<rid>.md` 留痕）；S3 ADR 分域（`POST /adr/draft` 生成 **fe-ui / be-ui / api** 三篇 Proposed ADR 到 `docs/adr/<domain>-NNNN-<slug>.md`，候选 ≥2 被拒需 reason；`GET /adrs` 状态）；**人工 ADR Approve**（`POST /adrs/:adr_id/accept` 需 confirm+人工姓名、Agent 名拒绝、全部 3 域 accepted 才置 stage=adr_approved 与 adr_approved_at，否则保持 adr_review）；`backend/tests/test_m14_1.py` 3 例（总计后端 18 pytest）。
 - [ ] **M14.2 Spec + 自动 Review 循环 + 人工 Review 归类 + 失效传播 + 人工 Spec Approve**：S4 下一步决定 + Spec 生成；S5 自动 Review 结构化 findings ↔ 修复循环（默认 ≤3 轮）；S6 归类机制（Agent 建议 classification+理由 → 人工确认写 decisions；adr-impacting 回 S3 → 人工重新 Accept → 下游产物/任务标记 stale 并重跑；spec-only → 改 Spec 重走）；S7 人工 Spec Approve（version/approved_at 锁定）。
 - [ ] **M14.3 TDD Build + 全新 Sub-Agent Code Review + 开发报告 + 人工验收**：Coding Plan YAML 解析（`id/depends_on/files/acceptance`）→ 依赖图调度；S8 TDD（`task_runs.red_tests/green_tests` 机读证据、测试运行器门禁、files 白名单、worktree/branch/commit）；S9 每轮全新 Sub-Agent Review（独立会话）↔ 修复（修后必测绿）循环；S10 `docs/reports/` 报告（含 Unresolved Issues 表）+ 人工最终验收；测试（归类/失效传播/TDD 门禁/会话隔离/报告）。
 
@@ -337,7 +337,7 @@
 - [x] M13.1 平台内核骨架（backend FastAPI + SQLite schema + 本地 token/CSRF + 项目 CRUD：local_dir 必填/remote 可选/git init/LLM 连通性 + 设置 + CLI 骨架 + tests）
 - [x] M13.2 Agent Loop + 工具沙箱（read/write/edit 仅 files 范围、glob/grep、shell 白名单、仅 LLM 网络）+ Git 调度（worktree/branch/commit/不自动推送）+ 并行默认 3 + 重启恢复 + Blocking Question
 - [x] M13.3 最小闭环（新建项目 → LLM 连通 → 跑一个 Task）+ mock LLM/沙箱/项目校验测试（任务 API/CLI + test_m13_3.py）
-- [ ] M14.1 调研 / Grill（7 维度、≤5 轮）/ ADR 分域（前端 UI·后端 UI·API）+ 人工 ADR Approve
+- [x] M14.1 调研 / Grill（7 维度、≤5 轮）/ ADR 分域（前端 UI·后端 UI·API）+ 人工 ADR Approve
 - [ ] M14.2 Spec + 自动 Review 循环（≤3 轮）+ 人工 Review 归类（Agent 建议 classification+理由，人工确认；adr-impacting 回 ADR 重开 + 下游 stale 重跑）+ 人工 Spec Approve
 - [ ] M14.3 TDD Build（Coding Plan YAML 依赖图；task_runs.red_tests/green_tests 机读门禁）+ 全新 Sub-Agent Code Review 多轮循环 + docs/reports 开发报告（Unresolved Issues 表）+ 人工验收 + 测试
 - [ ] M15.1 Web 前端（React+Vite 六页面 + 流程图/侧边栏 + ui-flow pack 审阅台，M12.4–M12.6 并入）

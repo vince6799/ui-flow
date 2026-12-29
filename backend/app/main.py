@@ -19,6 +19,7 @@ from .errors import AppError
 from .profiles import add_profile, check_profile, get_settings, list_profiles, update_settings
 from .projects import check_project, create_project, get_project, list_projects
 from .tasks import create_task, get_task, list_task_runs, list_tasks, run_task
+from . import full_dev as fd
 
 
 class ProjectIn(BaseModel):
@@ -52,6 +53,26 @@ class TaskIn(BaseModel):
 
 class TaskRunIn(BaseModel):
     max_steps: int = 8
+
+
+class RequirementIn(BaseModel):
+    title: str
+    content: str = ""
+    auto_research: bool = True
+
+
+class GrillAnswersIn(BaseModel):
+    round: int
+    answers: list[dict]
+
+
+class GrillFinishIn(BaseModel):
+    skip: bool = False
+
+
+class AdrAcceptIn(BaseModel):
+    by: str
+    confirm: Optional[str] = None
 
 
 def create_app(data_dir: str | None = None, token: str | None = None) -> FastAPI:
@@ -146,6 +167,52 @@ def create_app(data_dir: str | None = None, token: str | None = None) -> FastAPI
         max_steps = body.max_steps if body is not None else 8
         res = run_task(resolved_dir, task["project_id"], task_id, max_steps=max_steps)
         return {"ok": True, "result": res}
+
+    # ---- full-dev S0–S3（M14.1）----
+    @router.post("/projects/{project_id}/requirements", status_code=201)
+    def requirements_create(project_id: str, body: RequirementIn):
+        res = fd.create_requirement(resolved_dir, project_id, body.model_dump())
+        return {"ok": True, **res}
+
+    @router.get("/projects/{project_id}/requirements")
+    def requirements_list(project_id: str):
+        return {"ok": True, "project_id": project_id, "requirements": fd.list_requirements(resolved_dir, project_id)}
+
+    @router.get("/requirements/{requirement_id}")
+    def requirement_show(requirement_id: str):
+        return {"ok": True, "requirement": fd.get_requirement(resolved_dir, requirement_id)}
+
+    @router.post("/requirements/{requirement_id}/research")
+    def requirement_research(requirement_id: str):
+        return {"ok": True, **fd.research_requirement(resolved_dir, requirement_id)}
+
+    @router.get("/requirements/{requirement_id}/grill")
+    def grill_show(requirement_id: str):
+        return {"ok": True, **fd.get_grill(resolved_dir, requirement_id)}
+
+    @router.post("/requirements/{requirement_id}/grill/questions")
+    def grill_questions(requirement_id: str):
+        return {"ok": True, **fd.next_grill_questions(resolved_dir, requirement_id)}
+
+    @router.post("/requirements/{requirement_id}/grill/answers")
+    def grill_answers(requirement_id: str, body: GrillAnswersIn):
+        return {"ok": True, **fd.answer_grill(resolved_dir, requirement_id, body.model_dump())}
+
+    @router.post("/requirements/{requirement_id}/grill/finish")
+    def grill_finish(requirement_id: str, body: GrillFinishIn | None = None):
+        return {"ok": True, **fd.finish_grill(resolved_dir, requirement_id, body.model_dump() if body else {"skip": False})}
+
+    @router.post("/requirements/{requirement_id}/adr/draft")
+    def adr_draft(requirement_id: str):
+        return {"ok": True, **fd.draft_adrs(resolved_dir, requirement_id)}
+
+    @router.get("/requirements/{requirement_id}/adrs")
+    def adr_list(requirement_id: str):
+        return {"ok": True, **fd.list_adrs(resolved_dir, requirement_id)}
+
+    @router.post("/requirements/{requirement_id}/adrs/{adr_id}/accept")
+    def adr_accept(requirement_id: str, adr_id: str, body: AdrAcceptIn):
+        return {"ok": True, **fd.accept_adr(resolved_dir, requirement_id, adr_id, body.model_dump())}
 
     @router.get("/settings/llm-profiles")
     def profiles_list():

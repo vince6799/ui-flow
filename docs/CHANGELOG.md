@@ -6,6 +6,12 @@
 - 拍板：仓库内 `ui-flow` 演进为「平台 + Workflow Packs」；技术栈 A（Python 3.12 + FastAPI + React/Vite + SQLite 平台内核；Node `scripts/` 保留为 `ui-flow pack` runtime）；M12 前端并入 M15.1。
 - `adr-0005` `supersedes: [toolkit-0001, portal-0001]`（旧 ADR superseded，双向校验通过）；`portal-0002` 补记 M12（accepted）；PLAN 重排为 M13/M14/M15，补 S6 归类机制与 TDD 机读证据、验收 #26；CI 新增 push-to-main 边界/ADR 兜底；发布 2.6.0（M12 后端）。
 
+### M14.1 full-dev S0–S3：需求/自动调研/GrillMe/ADR 分域 + 人工 ADR Approve（`backend/`）
+- 新表/迁移：`requirements` 增加 `content/stage/research_path/grill_rounds/grill_complete/grill_dimensions/adr_approved_at/spec_*` 等列；`rounds` 增加 `payload`；新表 `adrs`（`pk/adr_id/domain/requirement_id/title/path/status/deciders/created_at/accepted_at`，`UNIQUE(project_id, adr_id)`）。
+- `full_dev.py`：`create_requirement`（S0 + 自动 S1 调研，失败可重试）、`research_requirement`、`get_grill`/`next_grill_questions`/`answer_grill`/`finish_grill`（7 维度、≤5 轮、`GRILL_ROUNDS_EXCEEDED`/`GRILL_INCOMPLETE`、`skip=true` 直接生成）、`draft_adrs`（fe-ui/be-ui/api 三域 Proposed，候选≥2 被拒需 reason，幂等）、`list_adrs`（missing/pending/all_accepted）、`accept_adr`（confirm + 人工姓名 + Agent 名黑名单；全部 accepted 才 `adr_approved_at` + stage=adr_approved）。
+- API 路由：`POST/GET /api/projects/:id/requirements`、`GET /api/requirements/:id`、`POST /:id/research`、`GET /:id/grill`、`POST /:id/grill/questions|answers|finish`、`POST /:id/adr/draft`、`GET /:id/adrs`、`POST /:id/adrs/:adr_id/accept`；产物写入目标仓库 `docs/requirements|research|grill|adr/`，事件入 `events`。
+- 测试 `backend/tests/test_m14_1.py` 3 例（全链路 S0→S3 + 人工 ADR 门禁/幂等/事件留痕；未齐备拒 finish + 5 轮上限 + skip 直接生成 + 非法输入；手动调研/重试/标题校验）；后端合计 18 passed。
+
 ### M13.3 最小闭环：任务 API/CLI（`backend/`）
 - API：`GET/POST /api/projects/{id}/tasks`、`GET /api/tasks/{id}`（任务 + runs）、`POST /api/tasks/{id}/run`（同步执行，`max_steps` 可选）；沿用 token+CSRF 鉴权与统一错误格式。
 - CLI：`code-agent task create/list/show/run`（`--file`/`--depends-on`/`--allowed-command` 可重复；`--json` 机读；run 失败/已完成返回非零）。

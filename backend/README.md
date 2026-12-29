@@ -92,3 +92,25 @@ PYTHONPATH=backend python3 -m app.cli task run <task-id> [--max-steps 8] --json
 
 最小闭环：`settings llm add` → `project create --dir <local_dir> [--remote github]` → `task create` → `task run` → 任务分支 `task/<id>` 本地 commit（不推送）+ run 记录。
 测试：`backend/tests/test_m13_3.py`（API 闭环/CLI 端到端/LLM 超时）；后端合计 15 passed。
+
+## M14.1 新增：full-dev S0–S3（需求 → 调研 → GrillMe → ADR 分域 + 人工 Approve）
+
+代码：`backend/app/full_dev.py`，文档产物写入目标仓库 `docs/{requirements,research,grill,adr}/`；阶段存于 `requirements.stage`（`intake → research_failed?(可重试) → grill → adr → adr_review → adr_approved`）。
+
+API（token+CSRF）：
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| POST | `/api/projects/{project_id}/requirements` | `{title, content?, auto_research?=true}` → 写 `docs/requirements/<rid>.md` 并**自动 S1 调研**（成功 → stage=grill；失败 stage=research_failed + `research.ok=false`） |
+| GET | `/api/projects/{project_id}/requirements` | 需求列表 |
+| GET | `/api/requirements/{rid}` | 需求详情（stage/research_path/grill_dimensions/adr_approved_at…） |
+| POST | `/api/requirements/{rid}/research` | 重试调研（仅 intake/research_failed）→ 写 `docs/research/<rid>.md`，stage=grill |
+| GET | `/api/requirements/{rid}/grill` | Grill 状态（rounds_used/max_rounds=5/covered/missing/complete/rounds） |
+| POST | `/api/requirements/{rid}/grill/questions` | LLM 生成下一轮选择题（≤5 题，含 7 维度/options/default）；最多 5 轮（超出 `GRILL_ROUNDS_EXCEEDED`）|
+| POST | `/api/requirements/{rid}/grill/answers` | `{round, answers:[{dimension, question?, answer}]}` → 记 decisions(user)、更新 `docs/grill/<rid>.md`、covered/missing/complete |
+| POST | `/api/requirements/{rid}/grill/finish` | `{skip?}`：7 维度齐备 → stage=adr；未齐备且 `skip=true`（用户“直接生成”）也放行并记录 missing；否则 `GRILL_INCOMPLETE` |
+| POST | `/api/requirements/{rid}/adr/draft` | S3 按域草拟 **fe-ui / be-ui / api** 三篇 ADR（Proposed；候选≥2、被拒需 reason）→ `docs/adr/<domain>-NNNN-<slug>.md`，stage=adr_review（幂等）|
+| GET | `/api/requirements/{rid}/adrs` | ADR 列表 + `missing_domains`/`pending`/`all_accepted` |
+| POST | `/api/requirements/{rid}/adrs/{adr_id}/accept` | **人工 ADR Approve**：`{by, confirm:"human-reviewed"}`（Agent 名黑名单拒绝）；文件 frontmatter 置 accepted/deciders；全部 3 域 accepted 才 `all_accepted=true`、stage=adr_approved 并记录 `adr_approved_at` |
+
+未全部域 accepted 时阶段保持 `adr_review`，不放行下一步。测试：`backend/tests/test_m14_1.py` 3 例（S0→S3 全链路/5 轮上限+skip 直接生成+错误输入/手动调研与重试）；后端合计 18 passed。

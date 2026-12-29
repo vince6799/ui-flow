@@ -42,9 +42,37 @@ CREATE TABLE IF NOT EXISTS requirements (
   id TEXT PRIMARY KEY,
   project_id TEXT NOT NULL REFERENCES projects(id),
   title TEXT NOT NULL,
+  content TEXT NOT NULL DEFAULT '',
   content_path TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'draft',
+  stage TEXT NOT NULL DEFAULT 'intake',
+  research_path TEXT,
+  grill_rounds INTEGER NOT NULL DEFAULT 0,
+  grill_complete INTEGER NOT NULL DEFAULT 0,
+  grill_dimensions TEXT NOT NULL DEFAULT '[]',
+  adr_approved_at TEXT,
+  spec_path TEXT,
+  spec_version INTEGER NOT NULL DEFAULT 0,
+  spec_approved_at TEXT,
+  classification TEXT,
+  stale INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT,
   created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS adrs (
+  pk TEXT PRIMARY KEY,
+  adr_id TEXT NOT NULL,
+  project_id TEXT NOT NULL REFERENCES projects(id),
+  requirement_id TEXT NOT NULL REFERENCES requirements(id),
+  domain TEXT NOT NULL,
+  title TEXT NOT NULL,
+  path TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'proposed',
+  deciders TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  accepted_at TEXT,
+  UNIQUE(project_id, adr_id)
 );
 
 CREATE TABLE IF NOT EXISTS tasks (
@@ -82,6 +110,7 @@ CREATE TABLE IF NOT EXISTS rounds (
   round INTEGER NOT NULL,
   actor TEXT NOT NULL,
   findings_path TEXT,
+  payload TEXT NOT NULL DEFAULT '{}',
   status TEXT NOT NULL DEFAULT 'running',
   created_at TEXT NOT NULL
 );
@@ -141,6 +170,20 @@ MIGRATIONS = [
     ("tasks", "allowed_commands", "TEXT NOT NULL DEFAULT '[]'"),
     ("task_runs", "commit_sha", "TEXT"),
     ("task_runs", "output", "TEXT"),
+    ("requirements", "content", "TEXT NOT NULL DEFAULT ''"),
+    ("requirements", "stage", "TEXT NOT NULL DEFAULT 'intake'"),
+    ("requirements", "research_path", "TEXT"),
+    ("requirements", "grill_rounds", "INTEGER NOT NULL DEFAULT 0"),
+    ("requirements", "grill_complete", "INTEGER NOT NULL DEFAULT 0"),
+    ("requirements", "grill_dimensions", "TEXT NOT NULL DEFAULT '[]'"),
+    ("requirements", "adr_approved_at", "TEXT"),
+    ("requirements", "spec_path", "TEXT"),
+    ("requirements", "spec_version", "INTEGER NOT NULL DEFAULT 0"),
+    ("requirements", "spec_approved_at", "TEXT"),
+    ("requirements", "classification", "TEXT"),
+    ("requirements", "stale", "INTEGER NOT NULL DEFAULT 0"),
+    ("requirements", "updated_at", "TEXT"),
+    ("rounds", "payload", "TEXT NOT NULL DEFAULT '{}'"),
 ]
 
 

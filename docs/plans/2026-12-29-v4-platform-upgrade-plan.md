@@ -1,282 +1,319 @@
-# v4 规划：从本地工具到「多用户、可控可审计」的内部 AI 研发协作平台
+> **迁移说明（2026-12-29）**：产品名已拍板为 **Kilnmark**，开发从零在 `~/project/vince/Kilnmark` 重新开始；本文件已扩写为完整 PRD（v3.0.0 全部功能基线 + v4 需求），其权威副本维护于新仓库 `docs/PRD.md`，本仓库（`ui-flow` v3.0.0）作为来源归档。原「v4 规划草案」的命名候选/架构/导航树/路线图内容已并入下方 PRD §1、§9、§11 与新仓库 `docs/ROADMAP.md`。
 
-> 状态：**规划草案（待人工拍板）**。本文只提出候选方案与推荐默认值，不替代 ADR；§5 的每个决策点在实施前都必须先落为 `docs/adr/<feature>-NNNN-*.md`（Proposed → 人工 Accepted → 实现）。
-> 基线：`ui-flow` v3.0.0（`backend/` FastAPI + SQLite、`frontend/` React 18 + Vite 5、`code-agent` CLI、`ui-flow pack`）。ADR：`adr-0005`（平台与技术栈 A）、`platform-0002`（Web 控制台，Proposed）。
+# Kilnmark 产品需求文档（PRD）
 
----
+| 项目 | 内容 |
+|------|------|
+| 产品名 | **Kilnmark**（中文：窑印） |
+| Slogan | *Framed in the kiln, sealed at the gate.* —— 入窑有架，出窑有印 |
+| 文档版本 | 4.0-draft（2026-12-29） |
+| 状态 | 需求基线：§3–§8 已在 `ui-flow` v3.0.0 实现；§9 为 v4 新增需求（待按 ADR 流程拍板后实现） |
+| 来源 | `ui-flow` v3.0.0（M1–M15）全部功能 + 《项目重构与升级需求文档》（v4） |
+| 决策记录 | `docs/adr/`（ADR-0001 起）；路线图见 `docs/ROADMAP.md` |
 
-## 1. 产品更名（Rebranding）
-
-### 1.1 命名原则
-
-- 体现三件事：**多 Agent 协作研发**、**流程编排**、**人工门禁可控可审计**。
-- CLI 命令必须短（≤8 字母）、小写、无连字符、不在主流 shell/Zsh 补全里与其他工具冲突。
-- `ui-flow` 这个名字不废弃：它**降级为 UI 工作流 pack 的名字**（`<新名> pack ui-flow`），既保住老用户的心智，也让平台名摆脱「只做 UI」的局限。
-- 下列候选均需在拍板前做一次 GitHub / npm / PyPI / 商标检索；文中「冲突」为我已知的重名风险。
-
-### 1.2 候选（按推荐度排序）
-
-| # | 名称 | 中文名 | Slogan | CLI | 命名理由 | 已知重名风险 |
-|---|------|--------|--------|-----|----------|--------------|
-| 1 | **Signet** | 印信 | *Agents build. Humans seal.*（Agent 构建，人来用印） | `signet` | 印信戒指 = 不可抵赖的「个人签章」：天然表达「所有门禁必须由具体人签署」，与 RBAC、审批绑定用户 ID、审计留痕完全一致；6 个字母，dev-tools 领域几乎无重名 | 少量同名小库/产品，非研发工具领域 |
-| 2 | **Kiln** | 窑 | *Controlled fire, reproducible craft.*（层层控火，方可出窑） | `kiln` | 窑炉 = 受控的阶段性过程：原料（需求）经调研→ADR→Spec→TDD→Review 逐级「控火」成器；短、好记、独特 | Fog Creek 早期的 Kiln 代码评审工具（已停止） |
-| 3 | **Trellis** | 格架 | *Let agent work grow along the frame.*（沿架而生，不越界） | `trellis` | 格架就是「harness」的本义：让植物（Agent 的工作）沿着结构生长、不越界；准确描述「框架 + 边界 + 可控生长」 | 微软 2024 年的 TRELLIS 3D 生成模型（不同领域） |
-| 4 | **Council** | 理事会 | *Agents propose. The council decides.* | `council` | 强调「人组成的审批机构」，与角色/席位（RBAC）、多人会签策略天然对应，适合公司级 | 常见词，重名多 |
-| 5 | **Quorum** | 法定人数 | *No gate opens without quorum.*（不足法定人数，门不开） | `quorum` | 直接表达门禁审批规则（将来可支持 2-of-3 会签） | Quorum Inc.（公共事务软件）；共识算法术语 |
-| 6 | **Steward** | 总管 | *Steward the agents, don't just run them.*（有人值守的自动化） | `steward` | 强调受托、有责的监督（密钥、权限、审计） | 常见词 |
-| 7 | **Atelier** | 工坊 | *Agents craft. Masters approve.*（匠人做工，大师验收） | `atelier` | 工坊 = 匠人（Agent）+ 大师傅（人）的分工，精致且有品牌感 | 时尚品牌常用词；拼写/发音对中文用户不友好 |
-| 8 | **Switchyard** | 编组场 | *Every run routed, signalled, and accounted for.*（进出场有信号，走哪条道有安排） | `yard` | 铁路编组场 = 调度（依赖图）+ 信号（门禁）+ 路由（任务分配），编排隐喻最完整 | Red Hat SwitchYard（已归档） |
-
-> 已排除：Forge / Foundry（Atlassian Forge、Palantir Foundry）、Loom（loom.com）、Conductor（Netflix Conductor）、Harbor（CNCF）、Helm、Tower（Ansible）、Gantry（同名 Rails AI 框架）、Stagehand（Browserbase）、Foreman（Red Hat）。
-
-**推荐**：首选 **Signet**（`signet`），备选 **Kiln**（`kiln`）。两者都能把「人来签章 / 受控过程」其中一个核心特质写进名字。
-
-### 1.2b 融合方向：同时承载「签章（Signet）+ 受控过程（Kiln）+ 有界框架（Trellis）」
-
-**方案 A（推荐）：三柱命名体系** —— 产品名 `Signet`，两个核心子系统分别命名为 `Kiln` 与 `Trellis`，三个词各归其位：
-
-| 层 | 名称 | 对应系统 | CLI / 代码目录 |
-|----|------|----------|----------------|
-| 平台与「人」 | **Signet**（印信） | 账号、RBAC、人工门禁、审批与审计 | `signet`；`backend/app/signet/`（accounts / rbac / gates） |
-| 流程引擎 | **Kiln**（窑） | full-dev 流水线 S0–S10、Review↔修复循环、后台作业 | `signet kiln run|pause|resume`；`backend/app/kiln/`（full_dev / build / jobs） |
-| Agent 运行时 | **Trellis**（格架） | 工具循环、沙箱边界、Task 调度、worktree | `signet trellis run <task>`；`backend/app/trellis/`（agent / sandbox / tasks / gitops） |
-
-Slogan：*Framed by Trellis. Fired in the Kiln. Sealed with a Signet.* / 「有架可依，有窑可炼，有印可签」。
-权限码、事件类型与日志前缀随之对齐（`signet.gate.*`、`kiln.job.*`、`trellis.sandbox.*`）；未来的 workflow pack 即新的 Kiln 流水线。
-
-**方案 B：单一融合词**
-
-| 名称 | 中文 | Slogan | CLI | 融合方式 | 备注 |
-|------|------|--------|-----|----------|------|
-| **Kilnmark** | 窑印 | *Framed in the kiln, sealed at the gate.*（入窑有架，出窑有印） | `kilnmark` | Kiln（过程）+ mark（签章）；「架」由口号补足 | 最接近三合一的单词名 |
-| Saggar | 匣钵 | *The frame that carries the work through the fire.* | `saggar` | 匣钵 = 窑中承载坯体的框架，出窑器物带底款 | 独特但隐喻冷门 |
-| Firemark | 火印 | *Tested by fire, marked for trust.* | `firemark` | 历史上钉在房屋上的承保印记 | 「架」关联最弱 |
-| Inkiln | 印窑 | *Sign it, then fire it.* | `inkiln` | ink（签）+ kiln（窑） | 缺「架」 |
-
-决策待定：A（Signet + Kiln/Trellis 子系统命名）或 B（Kilnmark）。下文 §1.3–§5 以方案 A 的 `signet` 为例描述，若选 B 则整体替换为 `kilnmark`。
-
-### 1.3 更名范围与兼容策略（以 Signet 为例）
-
-| 对象 | 现状 | 更名后 | 兼容策略 |
-|------|------|--------|----------|
-| GitHub 仓库 | `vince6799/ui-flow` | `vince6799/signet` | GitHub 自动 301 重定向旧 URL；`npx github:vince6799/ui-flow` 继续可用；README 顶部保留旧名索引 |
-| npm 包 | `ui-flow`（零运行时依赖） | `signet`（或 scope 包 `@vince6799/signet`） | 旧包名保留并指向新包（`npm deprecate` 提示）；`package.json#bin` 同时注册 `signet`、`code-agent`（过渡别名）、`ui-flow`（pack 专用别名） |
-| Python 包 | `code-agent-studio` | `signet-platform` | `pyproject` 改名；`[project.scripts]` 注册 `signet`；控制台入口 `app.cli` 不变 |
-| 数据目录 | `~/.code-agent-studio` | `~/.signet` | 首次启动检测旧目录 → 自动迁移（复制 SQLite + `secrets.json`，保留旧目录不删） |
-| pack 资产 | `ui-flow.config.json`、`.uiflow-toolkit`、`specs/<feature>/`、`skills/` | **不变** | 这些属于 `ui-flow pack` 协议，业务仓库零改动 |
-| 平台前端 | Code Agent Platform 标题 | Signet | 登录页/侧栏/文档改品牌；`frontend/dist` 由同一后端托管 |
-| 版本 | 3.0.0 | 4.0.0 | 更名随 M18 发布 4.0.0；CHANGELOG 给出「旧名 → 新名」对照表 |
+> 名字含义：**Kiln**（窑）= 受控的分阶段过程（需求 → 调研 → Grill → ADR → Spec → TDD → Review → 报告）；**Mark**（印）= 每个门禁由具体的人签章、可审计；**Frame**（架）= Agent 运行时的边界（沙箱、白名单、依赖图）。口号里的「架」即第三层含义。
 
 ---
 
-## 2. 总体架构设计（v4）
+## 1. 产品定位
 
-### 2.1 目标与非目标
+### 1.1 一句话
 
-- 目标：多用户账号登录、RBAC（项目 / 门禁 / AI 模型三类权限）、统一工作台、面向桌面的客户端形态；保持「Agent 不可自批、人工门禁不可绕过」。
-- 非目标（v4 不做）：公网 SaaS 化、 horizontal 扩展、多节点部署、SSO/OAuth（可作为 M19+ 扩展点预留）。
+面向**个人或公司内部**部署的 AI Agent 研发协作平台：把需求调研、ADR 决策、Spec 评审、TDD 开发、UI 变体与人工门禁、Code Review 整合为**可控、可审计**的多 Agent 研发流水线。UI 开发工作流（原 `ui-flow`）成为平台的第一个 **workflow pack**。
 
-### 2.2 分层架构
+### 1.2 目标用户
+
+| 用户 | 诉求 |
+|------|------|
+| 个人开发者 | 本机一键启动，让 Agent 按流程完成从需求到代码的全过程，关键节点自己把关 |
+| 研发团队 / 公司 | 内网部署，多成员按角色协作（开发 / 审批 / 管理），所有审批与运行可追溯 |
+| AI 模型管理员 | 统一管理 LLM Profile、Endpoint 与密钥，不被无关成员触碰 |
+
+### 1.3 核心价值
+
+1. **流程可控**：每一步有明确阶段、产物与门禁；Review 循环最多 3 轮，超轮升级人工。
+2. **人工不可绕过**：ADR Accept、Spec Approve、归类确认、UI Approve/Reject、最终验收只能由人执行；Agent 名被拒绝；审批绑定真实用户。
+3. **边界清晰**：Sub-Agent 只能在白名单文件、白名单命令内工作；git 只由调度器执行；密钥与会话不进入 Agent 环境。
+4. **可审计**：所有状态变化、Agent 调用、审批都写入事件流；开发报告自动汇总 ADR/Spec 版本、Review 轮次、提交与测试证据、未解决问题。
+
+### 1.4 非目标（v4 不做）
+
+公网 SaaS 化、多节点横向扩展、SSO/OAuth 企业登录（作为后续扩展点预留）、通用交互式聊天式编码助手。
+
+---
+
+## 2. 术语
+
+| 术语 | 定义 |
+|------|------|
+| Project（项目） | 一个本地 git 仓库（`local_dir`），是工作根目录、git 根与沙箱边界；文档产物写入其 `docs/` |
+| Requirement（需求） | 一条进入流水线的需求，`stage` 从 `intake` 流转到 `accepted` |
+| Grill / GrillMe | 7 维度需求拷问，最多 5 轮，每轮最多 5 道选择题，可跳过 |
+| ADR | 架构决策记录，分 `fe-ui` / `be-ui` / `api` 三域草拟，人工 Accept |
+| Spec | PRD + HLD + LLD 文档（`docs/spec/<rid>.md`），带版本号 |
+| 自动 Review | 全新 Sub-Agent 对 Spec/代码的结构化评审，输出 findings（blocker/major/minor） |
+| Coding Plan | Markdown 内 YAML 任务依赖图（`docs/coding-plan/<rid>.md`） |
+| TDD 证据 | `task_runs.red_tests`（实现前失败测试 + commit）与 `green_tests`（实现后全量通过 + commit） |
+| Gate（门禁） | 必须由人确认的节点：ADR Accept、下一步决定、Spec Approve、归类确认、UI Approve/Reject、最终验收 |
+| Pack | 可插拔的工作流包；`ui-flow pack` = UI 变体开发工作流（6 个 Skill + 门禁状态机） |
+| LLM Profile | OpenAI 兼容接口配置（base_url / model / 本机密钥） |
+| Sandbox | Sub-Agent 的工具执行环境（文件白名单、命令白名单、环境变量脱敏） |
+| Data Dir | 平台运行状态目录（SQLite + 密钥文件），默认 `~/.kilnmark` |
+
+---
+
+## 3. 功能需求 · 平台内核（已在 v3 实现）
+
+### FR-1 项目与设置
+
+| 编号 | 需求 | 规则 | 验收 |
+|------|------|------|------|
+| FR-1.1 | 新建项目 | `local_dir` 必填：绝对路径、可写、全局唯一、必须为 git 仓库根；非 git 自动 `git init -b main`；子目录拒绝 | 重复 409；子目录 400；非 git 自动初始化；`git_branch` 返回 |
+| FR-1.2 | GitHub 远端可选 | `remote_url` 可为 HTTPS/SSH，仅写入 `origin`；**不自动 fetch/pull/push**，不保存凭据 | 仅设置 origin；无网络请求 |
+| FR-1.3 | 项目检查 | 校验目录存在/可写、git 根、分支、远端、LLM 可用 | 返回逐项 `checks{ok, detail}` |
+| FR-1.4 | LLM Profile | 增/查/连通性检查（`GET /models`）；API Key 仅存本机 `secrets.json`（权限 600），不入 SQLite、不出现在响应与日志 | 错误脱敏测试 |
+| FR-1.5 | 平台设置 | `max_concurrency`（默认 3）、默认 LLM Profile | 保存后调度器读取 |
+| FR-1.6 | 服务与鉴权 | 默认仅监听 `127.0.0.1`；除 `/api/health` 外全部需会话 token；写操作需 CSRF + 同源 Origin | 401/403 测试 |
+
+### FR-2 Agent 运行时（Sub-Agent）
+
+| 编号 | 需求 | 规则 | 验收 |
+|------|------|------|------|
+| FR-2.1 | 工具循环 | OpenAI 兼容 `tools/tool_calls`；工具：`read_file` `write_file` `edit_file` `glob` `grep` `run_shell` `blocking_question`；`max_steps` 上限；可取消 | mock LLM 单测 |
+| FR-2.2 | LLM 客户端 | 流式聚合；408/409/429/5xx 重试；超时；错误脱敏 | 单测 |
+| FR-2.3 | 文件沙箱 | 仅 `files` 白名单内读写；路径穿越、绝对路径、符号链接逃逸一律拒绝并记 `sandbox.violation` | 单测 + 安全回归 |
+| FR-2.4 | Shell 沙箱 | shlex 分词后拒绝 `; && || \| > <` 与反引号/`$(`；命令前缀必须在 `allowed_commands`；环境变量仅白名单（不含 API Key/会话 token）；无 git 工具 | 单测 |
+| FR-2.5 | 阻塞问题 | Agent 可提 `blocking_question`；若同时给出 `inferred_answer + inferred_from` 则自动记录为 `resolved_decision`，否则任务进入 `blocked` 等待人工 | 单测 |
+| FR-2.6 | Git 调度 | 每 Task 独立分支 `task/<id>` + worktree `.worktrees/<id>`（写入 `.git/info/exclude`）；仅本地 commit；按仓库加锁防 `index.lock` 竞争 | 单测 + 并发测试 |
+| FR-2.7 | 任务调度 | 按 `depends_on` 依赖图调度；并行上限取设置（默认 3）；依赖失败/blocked 的任务 `skipped` | 并发 ≤3、顺序正确 |
+| FR-2.8 | 重启恢复 | 服务重启后 `running` → `interrupted`，整 Task 重跑；已完成 Task 保留 | 单测 |
+| FR-2.9 | 任务 API/CLI | `GET/POST /api/projects/:id/tasks`、`GET /api/tasks/:id`、`POST /api/tasks/:id/run`；CLI `task create/list/show/run` | pytest + CLI 测试 |
+
+---
+
+## 4. 功能需求 · full-dev 流水线 S0–S10（已在 v3 实现）
+
+阶段流转：
+`intake → research_failed(可重试) → grill → adr → adr_review → adr_approved → auto_review_spec → spec_fix_required ⇄ auto_review_spec → human_spec_review → human_spec_classify_pending → (auto_review_spec | adr) → spec_approved → coding_plan_ready → building → code_review | build_failed → code_fix_required ⇄ code_review → report_ready | code_review_escalated → report_generated → accepted`
+
+| 阶段 | 需求 | 规则 | 产物 / 事件 |
+|------|------|------|-------------|
+| S0 需求 | `POST /api/projects/:id/requirements` | 标题必填；可关闭自动调研 | `docs/requirements/<rid>.md` |
+| S1 自动调研 | 创建后自动执行，失败进入 `research_failed` 可重试 | 调研 Sub-Agent 输出 Markdown | `docs/research/<rid>.md` |
+| S2 GrillMe | 7 维度：goal / users / scope / acceptance / constraints / edge_cases / non_functional | ≤5 轮；每轮 ≤5 题、每题 ≥2 选项且有默认值；未齐备 `finish` 被拒；`skip=true` 直接生成 | `docs/grill/<rid>.md` |
+| S3 ADR 分域 | `POST /adr/draft` 生成 fe-ui / be-ui / api 三域 | 候选方案 ≥2 且被拒方案必须给 reason；全部 Proposed；人工 Accept（confirm + 姓名 + Agent 名黑名单）；全部 accepted 才进入 `adr_approved` | `docs/adr/<domain>-NNNN-<slug>.md` |
+| S4 下一步决定 | 人工确认技术选型/方案 | 写入 `decisions(kind=next_decision)`；无决定不能生成 Spec | — |
+| S4 Spec | `POST /spec/generate` | 生成 PRD/HLD/LLD Markdown；`spec_version+1`；清 `stale` | `docs/spec/<rid>.md` |
+| S5 自动 Review | 全新 Sub-Agent 结构化评审 | findings severity ∈ blocker/major/minor；无 blocker → `human_spec_review`；有 blocker → `spec_fix_required`；第 3 轮仍 blocker → `auto_review_escalated`；非法输出 502 | `docs/review/spec-r<N>.json` |
+| S5 修复 | `POST /spec/fix` | 按 blocker findings 修订，版本递增，回到自动 Review | — |
+| S6 人工意见 | `POST /spec/human-review {comment}` | Agent 给出归类建议 `adr-impacting | spec-only` + 理由，等待人工确认 | `docs/review/human-spec-r<N>.md` |
+| S6 归类确认 | 人工 confirm | `spec-only`：修订 Spec 重走自动 Review；`adr-impacting`：**全部 ADR 重开 Proposed（DB+文件）、清空审批时间、`stale=1`、下游 stale 事件**，须重新 Accept ADR 并重新生成 Spec | `adrs.reopened`、`downstream.stale` |
+| S7 Spec Approve | 人工 confirm；`stale` 时拒绝 | 锁定 `spec_version` 与 `spec_approved_at` | `spec.approved` |
+| S8 Coding Plan | `POST /build/plan` | Markdown 内唯一 YAML：`tasks[{id,title,prompt,depends_on,files,acceptance,test_command,allowed_commands}]`；校验字段、依赖存在、无环、`test_command` 在白名单前缀内 | `docs/coding-plan/<rid>.md` |
+| S8 TDD Build | `POST /build/start` | RED：仅写测试，`test_command` 必须失败且存在测试文件变更 → 提交 red；GREEN：冻结测试文件，仅写实现，`test_command` 必须 exit 0 → 提交 green；失败码 `TDD_RED_NOT_FAILING / TDD_NO_TESTS / TDD_GREEN_FAILED / TDD_NO_IMPL_FILES` | `task_runs.red_tests / green_tests`（`{ok, exit_code, output, commit, files, at}`） |
+| S9 Code Review | 全新 Sub-Agent 评审代码/测试 | ≤3 轮；blocker → `code_fix_required`；第 3 轮仍 blocker → `code_review_escalated` | `docs/review/code-r<N>.json` |
+| S9 修复 | `POST /code-review/fix` | 冻结 RED 测试文件修实现；**修后必须重跑测试全绿**并提交；失败 `CODE_FIX_TESTS_FAILED` | fix commit |
+| S10 开发报告 | `POST /report` | 概览、ADR 表、Spec Review、任务与提交（TDD 证据）、Code Review、测试结果、**Unresolved Issues 表**；允许 `report_ready / code_review_escalated / build_failed` | `docs/reports/<rid>.md` |
+| S10 人工验收 | `POST /accept` | 仅人工；存在未解决问题需显式 `waive_unresolved=true` | `decisions(kind=final_acceptance)` |
+
+---
+
+## 5. 功能需求 · Web 控制台 v3（已实现）
+
+| 页面 | 功能 |
+|------|------|
+| 登录 | 输入终端打印的一次性 token（v4 改为账号密码，见 FR-9） |
+| Projects | 新建项目（`local_dir` 必填、远端可选、LLM Profile）、列表、项目检查、进入工作台 |
+| 需求工作台 | 新建需求 + 自动调研；流程状态图（节点 = 阶段，点击打开侧边栏：操作历史 / AI 对话与评审记录 / 产物契约内容）；全流程阶段操作；人工门禁「我已人工审阅」+ 人工姓名 |
+| Task 看板 | 任务状态/依赖/文件/分支；runs 的 RED/GREEN 证据与 commit；手动运行 |
+| 运行日志 | 事件列表 + SSE 实时流（fetch 携带 token，不走 URL） |
+| ui-flow Pack 审阅台 | 嵌入 / 新标签打开目标仓库的 `ui-flow serve` 门户（保留全部 pack 能力） |
+| Settings | LLM Profile 增查与连通性、并行上限、默认 Profile |
+
+支撑 API：`GET /api/projects/:id/events`（since/limit/requirement 过滤）、`GET .../events/stream`（SSE）、`GET /api/requirements/:id/artifacts`；FastAPI 托管 `frontend/dist`。
+
+---
+
+## 6. 功能需求 · CLI（已实现，v4 更名为 `kilnmark`）
+
+| 命令组 | 子命令 |
+|--------|--------|
+| `project` | `create --dir <path> [--remote <url>] [--name] [--llm-profile]`、`list`、`show`、`check` |
+| `task` | `create --title --file --depends-on --allowed-command`、`list --project`、`show`、`run` |
+| `requirement` | `create --project --title [--content] [--no-research]`、`list`、`show`、`artifacts`、`accept --by --confirm [--waive-unresolved]` |
+| `grill` | `questions`、`answer --round --answers`、`finish [--skip]`、`show` |
+| `adr` | `draft`、`list`、`accept --adr --by --confirm` |
+| `spec` | `show`、`next --decision --by --confirm`、`generate`、`auto-review`、`fix`、`human-review --comment`、`classify --round --classification --by --confirm`、`approve --by --confirm` |
+| `plan` | `generate`、`start`、`show` |
+| `review` | `run`、`fix`、`list` |
+| `report` | `generate`、`show`、`accept --by --confirm [--waive-unresolved]` |
+| 其它 | `run --task`、`status [--project] [--requirement]`、`settings llm add|list|check`、`settings show|update`、`serve --host --port --token --data-dir` |
+
+通用：`--json` 机读输出；人工动作强制 `--by` + `--confirm human-reviewed`；错误以 `[CODE] message` 输出到 stderr 并返回非零。
+
+---
+
+## 7. 功能需求 · `ui-flow pack`（UI 开发工作流，已在 v3 实现，随平台保留）
+
+### 7.1 六个 Skill（按顺序，每个以 `<STOP>` 结束等待人工）
+
+| 顺序 | Skill | 职责 | 终止条件 |
+|------|-------|------|----------|
+| 1 | `brief-griller` | 草稿先写完整 brief，未知项标 `ASSUMPTION`；最多 2 轮选择题；超轮自动降级 | brief `status: ready` 且 lint 通过 |
+| 2 | `design-director` | 定调子（企业控制台密度、Tonic UI v3 语义），输出 `design-direction.md` | 契约校验通过 |
+| 3 | `brief-to-variants` | 只读 brief，产出 2–3 个实质差异变体，每个覆盖 empty/loading/error/success 四态并截图；`gate → ui_ready` | 输出对照表，不审批 |
+| 4 | `ui-audit-guidelines` | 门禁前交互与可访问性审计（对齐、等宽数字、三态、文案、对比度、键盘），只出报告 | 报告生成 |
+| 5 | `ui-gatekeeper` | 生成 checklist、挂载截图与审计证据；**打印** approve/reject 命令交人工 | 呈审后 |
+| 6 | `api-integrator` | `ui_approved` 后才写 `api/`；OpenAPI→DTO 映射、DOM 锁、冲突上报 | integrate 成功 |
+
+### 7.2 门禁状态机与边界规则
+
+- 状态：`draft → ui_ready → ui_approved → api_integrated`；`reject` 回到 `draft`（可选 `--purge` 清理 `api/` 产物）；历史可重放校验，手改 `gate.json` 被拦截。
+- 规则：**R1** 业务 UI（`features/**`）不得与 `packages/ui/**`、`design/tokens.css` 同批变更（需 `ui-infra` 标签或拆分）；**R2** `ui_approved !== true` 时禁止变更 `api/`；**R3** 修改令牌需 `design-tokens` 标签；**R6** 审批人不得为 Agent 名。
+- 人工审批：approve 需选变体、备注、有 blocker 时填写豁免原因（≥8 字）、勾选「我已人工审阅」（`confirm: "human-reviewed"`）；reject 需原因（≥8 字）。
+- 工作流开发同样遵循 ADR：`gate ready` 要求存在该 feature 的 ADR，`approve`/`integrate` 要求全部 accepted。
+
+### 7.3 组件隔离与设计令牌
+
+- 三级隔离：Tier 1 `tonic/` 原语 → Tier 2 `antd/` 适配器 → Tier 3 `custom/` 自建；降级必须在 `tiers.json` 登记（原因、审批人、时间）。
+- `features/**` 只能从 `@ui-flow/ui` 导入，禁止直接导入 `antd`、`@ant-design/*`、`@tonic-ui/*`（扫描器 + CI）。
+- `design/tokens.json` 为唯一来源，生成 `tokens.css` 与 Swift/Compose/WinUI/RN 产物，CI 校验一致性。
+
+### 7.4 多平台与初始化
+
+- `ui-flow init --platforms web,macos,...` 全局安装到业务仓库（托管文件始终更新；`ui-flow.config.json`、`tokens.css`、`CODEOWNERS`、`packages/ui`、`CLAUDE.md` 为目标仓库拥有，缺失才创建）；跨 Agent 同步 `.claude/skills`、`.agents/skills`、`.cursor/rules`、`AGENTS.md`。
+- 平台：web（React + Tonic）、macos/windows/linux（D1 = Tauri）、android/ios（D2 = React Native）；D3 按平台拆 feature 分阶段解锁；D4 本地截图提交。新增平台进入待办，需用户确认 `platforms start` 才启用。
+- `verify-platforms`（静态 + tsc 可选 + 工具链矩阵 + verifyCommand）、`capture-previews --run`（Playwright/CDP 截图）。
+
+### 7.5 Server 门户（`ui-flow serve`）
+
+- 默认 `127.0.0.1:4173`，一次性 token + CSRF + 同源；功能：feature 列表（状态/平台/已批版本/blocker/待确认平台）、变体四态截图与本地预览、审计报告、契约状态、人工 approve/reject/waiver、文档只读与 checklist 逐项、创建 feature、文档编辑（brief/design-direction/audit-report/checklist 带校验）、流程图 + 节点侧边栏（操作历史 / AI 对话历史 / 产物契约）、Skill 运行与流式日志（job 可取消）、截图上传（仅 PNG，≤5MB）、ADR accept、`integrate`（`ui_approved` 强校验）。
+
+### 7.6 CI 护栏
+
+静态检查（brief lint、gate 校验、裸导入扫描、降级登记、平台、令牌、init、范围、输出、ADR）→ PR 边界与 API 门禁 / push 到 main 的边界与 ADR 兜底 → 平台验证 → 跨 Agent 同步一致性 → 单元测试与 worktree 并发模拟 → 预览挂载与 PR 评论索引。
+
+---
+
+## 8. 非功能需求（已实现，v4 继续遵守）
+
+| 编号 | 需求 |
+|------|------|
+| NFR-1 | 技术栈：Python 3.12 + FastAPI + SQLite（WAL）；前端 React 18 + Vite 5；Node `scripts/` 零运行时依赖 |
+| NFR-2 | 安全：仅本机监听；token/CSRF/Origin；人工门禁服务层与 HTTP 层双重校验；密钥只存本机 600 文件；Agent 环境不含任何密钥 |
+| NFR-3 | 可靠性：SQLite 事务；重启只中断运行中任务；本地 commit 不自动推送 |
+| NFR-4 | 可观测：所有状态变化写 `events`；SSE 实时；开发报告可追溯 |
+| NFR-5 | 可测：后端 pytest、Node `node --test`、平台 E2E（mock LLM + Chrome CDP UI 冒烟，无 Chrome 自动跳过） |
+| NFR-6 | 文档：ADR 先行；CHANGELOG；迁移指南 |
+
+---
+
+## 9. 功能需求 · v4 新增
+
+### FR-9 用户管理
+
+| 编号 | 需求 | 规则 | 验收 |
+|------|------|------|------|
+| FR-9.1 | 内置超级管理员 | 首次启动且无用户时创建 `root`：密码取环境变量 `KILNMARK_ROOT_PASSWORD`，否则终端打印一次性密码；`must_change_password=1`，首次登录强制改密 | 首启引导测试 |
+| FR-9.2 | 账号密码登录 | 服务端会话：Web 使用 `HttpOnly; SameSite=Strict` Cookie + CSRF；桌面/CLI 使用 Bearer；Web 12 小时、桌面 30 天滑动续期 | 登录/登出/过期测试 |
+| FR-9.3 | 登录保护 | 连续失败 10 次锁定 15 分钟；禁用用户 403；登出/改密/禁用撤销该用户全部会话 | 安全回归 |
+| FR-9.4 | 用户生命周期 | `root` 可创建、编辑、禁用/启用、删除普通用户、重置密码；`root` 不可被禁用或删除 | RBAC 测试 |
+| FR-9.5 | API Token | CLI/CI 使用，绑定用户、带作用域、仅存哈希、可撤销（即时生效）、记录最近使用；**默认不含任何 `gate:*` 作用域** | 令牌测试 |
+| FR-9.6 | 审批身份绑定 | 人工门禁的审批人取自会话用户（客户端传入的姓名必须一致，否则 403）；`decisions/adrs/events` 记录 `actor_user_id`；Agent 名黑名单保留 | 伪造 `by` 测试 |
+
+### FR-10 权限与角色（RBAC）
+
+| 编号 | 需求 | 规则 |
+|------|------|------|
+| FR-10.1 | 权限码 | 项目管理：`project:create` `project:update` `project:run`（启动/暂停/恢复）`project:archive`；工作流审批：`gate:adr:accept` `gate:spec:approve` `gate:spec:classify` `gate:next-decision` `gate:report:accept` `gate:ui:decide`；AI 模型：`llm:profile:manage` `secret:manage`；其它：`user:manage` `role:manage` `settings:manage` `requirement:create` `task:run` `task:cancel` `event:read` |
+| FR-10.2 | 内置角色 | `admin`（全部）、`gatekeeper`（只读 + 全部 `gate:*`）、`developer`（建项目/需求、运行任务与构建、无审批权）、`viewer`（只读）、`model-manager`（LLM 与密钥）；内置角色不可删除 |
+| FR-10.3 | 分配方式 | 按角色或按用户分配，可限定全局或单个项目（`user_roles.scope_type/scope_id`） |
+| FR-10.4 | 执行点 | FastAPI 依赖 `require_perm(code, scope)` + 服务层二次校验；无权限 403 并返回所需权限码 |
+| FR-10.5 | 项目状态 | `active / paused / archived`；暂停的项目拒绝新任务运行与构建启动 |
+
+### FR-11 统一工作台（Dashboard）
+
+| 编号 | 模块 | 内容 |
+|------|------|------|
+| FR-11.1 | 我的待办 | 当前用户有权审批的全部节点：ADR 待 Accept、Spec 待 Approve、待归类确认、待最终验收、升级人工裁决、UI 变体 `ui_ready` 待 approve/reject；一键直达 |
+| FR-11.2 | 运行中任务 | 后台作业（running/interrupted）的状态、进度、失败告警 |
+| FR-11.3 | 最近项目 | 按用户最近访问排序，快速切换 |
+| FR-11.4 | 关键指标 | 待审批数、运行中/已完成作业数、近 24 小时模型调用成功率 |
+
+### FR-12 UI 信息架构重组
 
 ```
-┌──────────────────────────── 客户端层 ────────────────────────────┐
-│  Web（浏览器，公司内网部署）      Desktop（Tauri 壳 + 本机 sidecar） │
-│  同一套 frontend/dist             同一套 frontend/dist + runtime 适配 │
-└───────────────┬──────────────────────────────┬───────────────────┘
-                │ HTTPS/HTTP（内网）             │ 本机随机端口 + IPC 注入 token
-┌───────────────▼──────────────────────────────▼───────────────────┐
-│                        API 层（FastAPI，不变）                     │
-│  认证：Session（Web Cookie / Desktop Header）· API Token（CLI/CI）  │
-│  授权：require_perm(code, scope) 依赖 + 服务层二次校验（纵深防御）    │
-│  审计：events 全部带 actor_user_id / actor_type                    │
-├──────────────────────────────────────────────────────────────────┤
-│                      服务层（现有 + 改造）                          │
-│  full_dev（S0–S7）· build（S8–S10）· tasks/TaskScheduler            │
-│  + accounts（用户/会话/令牌）+ rbac（角色/权限/作用域）              │
-│  + jobs（后台作业队列，替代同步长请求）+ pack adapter（ui-flow 门禁代理）│
-├──────────────────────────────────────────────────────────────────┤
-│  基础设施：SQLite(WAL) · Sandbox · GitOps · LLM Profiles/Secrets   │
-│  ui-flow pack runtime（Node scripts/ + web/，不改）                 │
-└──────────────────────────────────────────────────────────────────┘
+登录（账号密码；首次 root 强制改密）
+└── 主框架（顶栏：当前用户 / 角色 / 切换项目 / 通知）
+    ├── 日常工作区：1 工作台 · 2 项目 → 项目详情（2.1 流水线 / 2.2 审阅与门禁 / 2.3 任务看板 / 2.4 运行日志）· 3 审批中心
+    ├── 个人区：4 个人设置（改密、我的 API Token、通知偏好）
+    └── 系统管理区：5 用户与权限 · 6 AI 模型 LLM & Secrets · 7 平台设置 · 8 审计日志
 ```
 
-### 2.3 多用户后端改造
+- 菜单与按钮按当前用户权限显隐/禁用（禁用时提示所需权限码）；后端为唯一权威。
+- 原「ui-flow Pack 审阅台」融入 2.2「审阅与门禁」：approve/reject/waiver/ADR accept 由平台后端代理（校验 `gate:ui:decide` 后调用 pack API，并注入登录用户为 `by`）。
+- 审计日志页按操作者/项目/类型/时间检索 `events`（管理员全部；审批人仅本人相关）。
 
-**新增表（均进 `MIGRATIONS`，并引入版本化迁移，见 §5-3）**
+### FR-13 后台作业
 
-| 表 | 关键字段 | 说明 |
-|----|----------|------|
-| `users` | `id, username UNIQUE, display_name, password_hash, status(active/disabled), must_change_password, failed_login_count, locked_until, created_by, created_at, last_login_at` | 内置 `root`（`is_system=1`，不可删除/禁用） |
-| `sessions` | `id, user_id, token_hash, csrf, client_type(web/desktop/cli), created_at, expires_at, last_used_at, revoked_at` | 服务端不透明会话；Web 用 `HttpOnly; SameSite=Strict` Cookie + `X-CSRF-Token`；桌面/CLI 用 `Authorization: Bearer` |
-| `api_tokens` | `id, user_id, name, token_hash, prefix(用于展示), scopes(JSON), expires_at, last_used_at, created_by` | CLI/CI 用；**默认不含任何 `gate:*` 作用域** |
-| `roles` | `id, name UNIQUE, description, is_system` | 内置：`admin`、`gatekeeper`、`developer`、`viewer`、`model-manager`（可选） |
-| `role_permissions` | `role_id, permission` | 权限码见下表 |
-| `user_roles` | `user_id, role_id, scope_type('global'|'project'), scope_id` | 支持按角色或按用户分配，可限定到单个项目 |
-| `projects`（改） | `+ owner_user_id, status(active/paused/archived)` | 暂停的项目拒绝新 run / build |
-| `events`（改） | `+ actor_user_id, actor_type(human/agent/system)` | 审计日志页数据源；历史行 `actor_user_id=NULL` 标记 legacy |
-| `decisions` / `adrs`（改） | `+ actor_user_id` | 审批记录绑定真实用户；`answer/deciders` 文本仅作快照 |
-| `project_visits` | `user_id, project_id, visited_at` | 工作台「最近项目」 |
-| `jobs`（启用） | `id, project_id, requirement_id, action, status, payload, result, owner_user_id, started_at, ended_at` | 后台作业（取代 `build/start` 等同步长请求） |
+`build/start`、`code-review`、`code-review/fix`、`tasks/:id/run` 改为 `202 + job_id`；`GET /api/jobs/:id` 与 SSE 跟踪进度；进程内 worker 线程池 + `jobs` 表持久化；重启后 `running → interrupted`，可一键重试。
 
-**权限码（三维度）**
+### FR-14 桌面客户端
 
-| 维度 | 权限码 | 覆盖端点（示例） |
-|------|--------|------------------|
-| 项目管理 | `project:create` / `project:update` / `project:run`（启动、暂停、恢复）/ `project:archive` | `POST /api/projects`、`PATCH /api/projects/:id`、`POST /api/projects/:id/pause|resume` |
-| 工作流审批 | `gate:adr:accept` / `gate:spec:approve` / `gate:spec:classify` / `gate:next-decision` / `gate:report:accept` / `gate:ui:decide`（ui-flow pack approve/reject/waiver） | `/adrs/:adr/accept`、`/spec/approve`、`/spec/human-review/confirm`、`/spec/next-decision`、`/accept`、平台代理的 pack 审批 |
-| AI 模型管理 | `llm:profile:manage` / `secret:manage` | `/settings/llm-profiles*`、密钥读写 |
-| 其它 | `user:manage`、`role:manage`、`settings:manage`、`requirement:create`、`task:run`、`task:cancel`、`event:read` | 对应管理端点与日常操作 |
+| 编号 | 需求 |
+|------|------|
+| FR-14.1 | Tauri v2 封装同一份 `frontend/dist`；runtime 适配层自动选择 API 地址与会话存储 |
+| FR-14.2 | 本机模式：随包携带 sidecar 后端，启动自动拉起（随机端口、token 经环境变量注入）、退出回收；会话存 OS Keychain |
+| FR-14.3 | 远程模式：连接公司内网部署的服务端（地址 + 账号密码） |
+| FR-14.4 | 系统托盘；桌面通知触发点：进入 `adr_review` / `human_spec_review` / `human_spec_classify_pending` / `report_generated`、pack `ui_ready`、`task.failed`、`build.failed`、两类 escalated、作业完成；按当前用户权限过滤 |
+| FR-14.5 | 后端 Origin 白名单为桌面会话放行 `tauri://localhost` 与 `http://tauri.localhost` |
 
-内置角色默认矩阵：`admin`=全部；`gatekeeper`=`event:read` + 全部 `gate:*` + 项目只读；`developer`=`project:create/update(自己的)`、`requirement:create`、`task:run/cancel`、`project:run`；`viewer`=只读；`model-manager`=`llm:profile:manage` + `secret:manage`。
+### FR-15 更名与兼容（`ui-flow` → `Kilnmark`）
 
-**关键改造点**
+| 对象 | 更名后 | 兼容策略 |
+|------|--------|----------|
+| 仓库 | `vince6799/Kilnmark` | 旧仓库 `ui-flow` 保留为归档并指向新仓库 |
+| CLI | `kilnmark`（主命令） | `code-agent` 作为过渡别名保留一个大版本；`ui-flow` 仅作为 pack 命令保留 |
+| 数据目录 | `~/.kilnmark` | 首次启动检测 `~/.code-agent-studio` 自动迁移（复制 SQLite 与 `secrets.json`，不删除旧目录） |
+| pack 协议文件 | `ui-flow.config.json`、`.uiflow-toolkit`、`specs/<feature>/`、`skills/` | **不改**，业务仓库零改动 |
+| 版本 | 4.0.0 | CHANGELOG 提供「旧名 → 新名」对照与迁移指南 |
 
-1. **`by` 不再由客户端提供**：现有人工门禁的 `by` 字段改为取自会话用户（客户端传入必须与当前用户一致，否则 403），从根上杜绝伪造审批人；`AGENT_NAMES` 黑名单继续保留（防止用 Agent 名注册账号）。
-2. **root 引导**：首次启动且 `users` 表为空 → 读取 `SIGNET_ROOT_PASSWORD`（环境变量）；未设置则终端打印一次性密码并置 `must_change_password=1`（桌面端在首次运行向导中展示并强制改密）。
-3. **口令哈希**：标准库 `hashlib.scrypt`（n=2^14, r=8, p=1，dklen=32），OpenSSL 不支持时回退 `pbkdf2_hmac(sha256, 600k)`；不新增运行时依赖。登录失败 10 次锁定 15 分钟。
-4. **会话**：Web 12 小时、桌面 30 天滑动续期；登出/改密/禁用用户即撤销该用户全部会话；API Token 仅存哈希，撤销即时生效。
-5. **后台作业**：`POST /build/start`、`POST /code-review`、`POST /code-review/fix`、`POST /tasks/:id/run` 改为 `202 + job_id`，前端通过 `GET /api/jobs/:id` 与 SSE 跟踪；worker 线程池 + `jobs` 表持久化；重启后 `running → interrupted`，可一键重试（沿用 M13.2 恢复语义）。
-6. **pack 门禁代理**：ui-flow pack 的 approve/reject/waiver/ADR accept 不再由 iframe 直连 pack 服务，而由平台后端代理（校验 `gate:ui:decide` 后再调用 pack API，并把 `by` 注入为当前用户），使 RBAC 与审计覆盖 UI 门禁。
+### FR-16 数据模型新增（v4）
 
-### 2.4 桌面端与 Web 端的关系
-
-- **同一前端、两种运行时**：`frontend/` 构建一份 `dist`；浏览器模式由后端托管；桌面模式由 Tauri v2 WebView 加载同一 `dist`，通过 `runtime` 适配层（检测 `window.__TAURI__`）决定 API base URL 与会话存储位置。
-- **本机模式（开箱即用）**：Tauri 以 sidecar 方式随包携带 PyInstaller 冻结的后端，启动时拉起（随机端口、随机 token 经环境变量注入、健康轮询），退出时清理；会话令牌存 OS Keychain，不落明文文件。
-- **远程模式（公司部署）**：用户填写内网服务地址与账号密码，桌面端只做客户端；通知与托盘同样可用。
-- **通知触发点**：`gate.pending`（进入 `adr_review` / `human_spec_review` / `human_spec_classify_pending` / `report_generated` / pack `ui_ready`）、`task.failed`、`build.failed`、`auto_review_escalated` / `code_review_escalated`、作业完成。桌面端订阅服务端 SSE 后按当前用户权限过滤再弹通知。
-- **同源校验注意**：Tauri WebView 的 Origin 为 `tauri://localhost`（macOS）或 `http://tauri.localhost`（Windows），后端 Origin 白名单需为桌面会话放行这两个来源（仅限 `client_type=desktop` 的会话）。
+`users`、`sessions`、`api_tokens`、`roles`、`role_permissions`、`user_roles`、`project_visits`、`jobs`；`projects` 新增 `owner_user_id/status`；`events/decisions/adrs` 新增 `actor_user_id`（历史行标记 legacy）。
 
 ---
 
-## 3. UI 信息架构与导航树
+## 10. 验收与测试策略
 
-### 3.1 导航树
-
-```
-登录页（账号密码；首次 root 强制改密）
-└── 主框架（顶栏：当前用户 / 角色 / 切换项目 / 通知铃铛）
-    ├── 【日常工作区 Workspace】
-    │   ├── 1. 工作台 Dashboard（默认首页）
-    │   ├── 2. 项目 Projects
-    │   │     └── 项目详情 Project（Tab）
-    │   │         ├── 2.1 流水线 Pipeline（原「需求工作台」：流程图 + 节点侧边栏 + 阶段操作）
-    │   │         ├── 2.2 审阅与门禁 Gates（本项目全部待审批节点；含 UI 变体审阅 = 原 Pack 审阅台）
-    │   │         ├── 2.3 任务看板 Tasks（TDD red/green 证据、依赖图、作业进度）
-    │   │         └── 2.4 运行日志 Logs（SSE；按用户/Agent/系统过滤）
-    │   └── 3. 审批中心 Approvals（跨项目「我的待办」，与 Dashboard 待办卡片同源）
-    ├── 【个人区】
-    │   └── 4. 个人设置 Profile（改密、我的 API Token、通知偏好）
-    └── 【系统管理区 Admin】（仅可见于拥有任一管理权限的用户）
-        ├── 5. 用户与权限 Users & Roles（用户生命周期、角色、项目级授权）
-        ├── 6. AI 模型 LLM & Secrets（全局 Profile / Endpoint / 密钥；项目级覆盖）
-        ├── 7. 平台设置 Settings（并行上限、默认模型、会话策略、项目暂停/归档）
-        └── 8. 审计日志 Audit（按用户/项目/类型/时间检索 events）
-```
-
-### 3.2 页面说明与权限控制点
-
-| 页面 | 定位 | 核心模块 | 权限控制点 |
-|------|------|----------|------------|
-| 1 工作台 | 登录默认页，聚合全局状态 | **我的待办**：按当前用户权限过滤的待审批节点（ADR Accept / Spec Approve / 归类确认 / 最终验收 / UI 变体 approve·reject / 升级人工裁决），一键跳转；**运行中任务**：`jobs` 表中 running/interrupted 的作业、进度、失败告警；**最近项目**：`project_visits`；**指标**：待审批数、运行中/已完成作业数、近 24h 模型调用成功率（来自 LLM 调用事件） | 菜单：任何登录用户；卡片内容按 `gate:*`、`project:*` 过滤；无 `gate:*` 的用户不显示待办卡片 |
-| 2 项目 / 2.x 详情 | 日常工作主入口 | 项目列表（状态 active/paused/archived）、新建向导；详情四个 Tab | `project:create` 控制新建；`project:update` 控制编辑/暂停/恢复；`project:run`/`task:run` 控制「启动 TDD Build / 运行任务」；`requirement:create` 控制新建需求；`gate:*` 控制各审批按钮（无权限：禁用 + tooltip「需要 gate:adr:accept」） |
-| 2.2 门禁 Tab | 把分散在各阶段的审批集中到项目视图 | 平台门禁 + pack `ui_ready` 列表；审阅证据（文档、截图、findings） | `gate:*`（按节点类型分别校验）；pack 审批经平台代理 |
-| 3 审批中心 | 跨项目统一处理 | 同 Dashboard 待办，支持批量查看、审阅记录 | `gate:*` |
-| 4 个人设置 | 自助 | 改密（强制改密也在此）、API Token 创建/撤销（只能创建不含 `gate:*` 的令牌，除非持有对应权限且二次确认） | 仅本人 |
-| 5 用户与权限 | 管理员 | 用户 CRUD、启用/禁用、重置密码、角色分配（全局/项目级） | `user:manage`、`role:manage`；root 不可被禁用/删除 |
-| 6 AI 模型 | 模型管理员 | Profile/Endpoint CRUD、连通性检查、密钥录入（只写不读） | `llm:profile:manage`、`secret:manage` |
-| 7 平台设置 | 管理员 | 并发、默认模型、会话时长、锁定策略 | `settings:manage` |
-| 8 审计日志 | 管理员 / 审批人 | 按 actor/项目/类型检索；导出 | `event:read`（管理员看全部；审批人看本人相关） |
-
-### 3.3 现有 6 页面的映射
-
-| 现页面 | 去向 |
-|--------|------|
-| Projects | 2 项目 + 2.x 项目详情 |
-| 需求工作台 | 2.1 流水线（流程图/侧边栏保留） |
-| Task 看板 | 2.3 任务看板 |
-| 运行日志 | 2.4 运行日志 + 8 审计日志 |
-| ui-flow Pack 审阅台 | 2.2 门禁 Tab 内的「UI 变体审阅」（平台代理审批，保留全部 pack 能力） |
-| Settings | 拆为 4 个人设置 + 6 AI 模型 + 7 平台设置 |
+| 层级 | 覆盖 |
+|------|------|
+| 后端 pytest | 内核 / 沙箱 / 调度 / full-dev S0–S10 / TDD 门禁 / Code Review / 报告 / CLI / 安全回归 / v4 账号·RBAC |
+| Node `node --test` | pack 状态机、lint、扫描器、init、平台、门户 API、worktree 并发、跨 Agent 一致性、ADR 工具 |
+| 平台 E2E | 真实启动服务 + mock LLM：新建项目 → … → 人工验收全链路（含人工意见回 ADR 的失效传播、TDD red/green 提交、Code Review 修复保持 green）+ SSE + React 页面 + Chrome CDP UI 冒烟 |
+| 可测断言 | ① `local_dir` 校验规则；② 并行上限默认 3；③ 自动 Review ≤3 轮超轮升级；④ 重启后 running→interrupted 且已完成保留；⑤ Sub-Agent 越界 100% 拒绝并记录；⑥ `adr-impacting` 100% 触发 ADR 重开与 stale，`spec-only` 不重开；⑦ 无 red 证据或 green 非全绿 100% 拒绝进入 Code Review；⑧ Review 每轮独立会话；⑨ 报告必含 Unresolved Issues 表；⑩ v4：无权限角色审批 403、伪造 `by` 403、令牌撤销即时生效 |
 
 ---
 
-## 4. 分阶段路线图
+## 11. 决策点（ADR）
 
-> 每阶段开始前先把 §5 对应决策点写成 ADR（Proposed），由人工 Accept 后再实现；阶段结束更新 PLAN、CHANGELOG、`docs/reviews/` 评审记录。
-
-### M16 账号与 RBAC 底座（后端为主，预计 1 个里程碑）
-
-**交付物**
-- `accounts.py`（用户/会话/API Token/root 引导/锁定/改密）、`rbac.py`（角色、权限码、作用域、`require_perm` 依赖与服务层校验）、`jobs.py`（后台作业队列，替代同步长请求）
-- 所有门禁端点改为「`by` 取自会话 + 权限校验 + 审批记录写 `actor_user_id`」；`events` 带 actor
-- CLI：`signet login`（交互式，保存 API Token 到 `~/.signet/credentials`，权限 600）、`signet user|role|token` 子命令；CI/Agent 使用的令牌默认不含 `gate:*`
-- 前端最小改动：账号密码登录页、`/api/me`、顶栏用户菜单、按权限禁用审批按钮
-- 迁移：旧数据目录自动迁移；历史审批标记 legacy（`actor_user_id=NULL`）
-- 测试：pytest（认证/锁定/撤销/越权/伪造 by/迁移）+ Node E2E（多角色登录 → 越权 403 → 有权限审批成功并绑定用户）
-
-**风险**：现有 E2E 与 29+ pytest 全部依赖 header token，需要同步改造；scrypt 在个别 OpenSSL 构建不可用（已设计回退）；`by` 语义变化影响 CLI 脚本。
-
-**验收标准（可测）**
-1. 首次启动无用户时按环境变量/一次性密码引导 root，首次登录强制改密。
-2. 禁用用户登录 403；连续 10 次失败锁定；登出/改密后旧会话 401。
-3. API Token 仅存哈希；撤销后 1 次请求内生效；无 `gate:*` 作用域的令牌调用任何门禁端点 403。
-4. `developer` 角色调用 ADR Accept / Spec Approve / 最终验收 → 403（HTTP 与服务层各测一次）；`gatekeeper` 成功，且 `decisions.actor_user_id` = 当前用户。
-5. 客户端伪造 `by` 与会话用户不一致 → 403。
-6. 旧数据目录启动后自动迁移，legacy 审批可读。
-
-### M17 工作台与 UI 重组（前端为主）
-
-**交付物**
-- 工作台四模块（待办 / 运行中 / 最近项目 / 指标）与审批中心；导航树重组为「日常工作区 / 个人区 / 系统管理区」；权限驱动的菜单显隐与按钮状态
-- 后端：`GET /api/me/approvals`（跨项目、按权限过滤，含 pack `ui_ready`）、`GET /api/jobs`、`GET /api/metrics/overview`、`project_visits`；长请求改为后台作业 + SSE 进度
-- pack 门禁代理（`POST /api/projects/:id/pack/:feature/approve|reject|adr-accept`）
-- 审计日志页；个人设置页（改密 / API Token）
-
-**风险**：`build/start` 等由同步改异步会改变 E2E 断言与时序；待办聚合需要读取各项目 `specs/*/gate.json`（pack 产物）并处理缺失/损坏文件；权限矩阵在前端重复实现可能与后端漂移（前端只做显隐，后端为准）。
-
-**验收标准**
-1. 两个不同角色登录，工作台卡片与菜单可见性符合 §3.2 矩阵；无权限按钮禁用并提示所需权限码。
-2. 待办数量与各项目门禁节点数一致；处理后卡片即时消失。
-3. `build/start` 返回 202 + job_id，SSE 可看到进度；服务重启后 running 作业变为 interrupted 且可重试。
-4. pack approve 经平台代理后 `gate.json` 记录的 `by` 为登录用户，且无权限用户 403。
-5. Node E2E：多角色登录 → 工作台 → 审批 → 任务进度 → 审计日志可见 actor。
-
-### M18 桌面端封装与更名发布（v4.0.0）
-
-**交付物**
-- `desktop/`（Tauri v2）：sidecar 后端自动拉起/回收、首次运行向导（展示 root 一次性密码并强制改密）、远程服务器模式、系统托盘、桌面通知（gate pending / run failed / escalated / job done）
-- 更名：仓库、npm/PyPI 包名、CLI（`signet` 主命令 + `code-agent`/`ui-flow` 过渡别名）、数据目录迁移、品牌与文档（`docs/migration-v4.md`、CHANGELOG 4.0.0）
-- CI：三平台桌面构建（macOS arm64/x64、Windows x64、Linux AppImage），签名/公证流程文档
-
-**风险**：PyInstaller 产物体积与杀软误报；macOS 签名/公证需要开发者账号；Tauri 工具链使 CI 变慢；仓库改名影响外部链接（GitHub 重定向可缓解）；候选名商标风险。
-
-**验收标准**
-1. 三平台安装包启动后无需命令行即可登录使用；退出后无残留 sidecar 进程。
-2. 触发门禁待审批 / 作业失败时桌面收到通知，点击直达对应节点。
-3. 远程模式可连接内网部署的服务端并保持通知可用。
-4. 旧命令 `ui-flow init`、`code-agent status` 在 4.0.0 仍可用并打印迁移提示；`npx github:vince6799/ui-flow init` 可用。
+| ADR | 主题 | 推荐 |
+|-----|------|------|
+| ADR-0001 | 采用 ADR 记录架构决策 | 已决定（参考 adr.github.io） |
+| ADR-0002 | 产品命名 Kilnmark 与兼容策略 | 已决定 |
+| ADR-0003 | 认证与会话（scrypt/PBKDF2、服务端会话、Web Cookie + 桌面/CLI Bearer） | Proposed |
+| ADR-0004 | RBAC 权限模型（权限码 + 内置角色 + 项目级作用域，`by` 取自会话） | Proposed |
+| ADR-0005 | 数据库：SQLite + 版本化迁移，数据访问集中以便日后接 Postgres | Proposed |
+| ADR-0006 | 后台作业：进程内 worker + `jobs` 表持久化 + 重启恢复 | Proposed |
+| ADR-0007 | 桌面打包：Tauri v2 + PyInstaller sidecar，会话存 OS Keychain | Proposed |
+| ADR-0008 | 多用户密钥：服务端 `secrets.json` 仅 `secret:manage` 可写不可读，静态加密 | Proposed |
+| ADR-0009 | 代码策略：从零建仓，按 PRD 分阶段移植并重写 v3 已验证模块 | Proposed |
 
 ---
 
-## 5. 需要拍板的关键决策点（ADR 候选）
+## 12. 开放问题
 
-| # | ADR（建议前缀） | 取舍 | 推荐默认 | 备选 |
-|---|-----------------|------|----------|------|
-| 1 | `auth-0001` 认证与会话 | 口令哈希、会话载体 | 标准库 scrypt（回退 PBKDF2）；**服务端不透明会话**（Web `HttpOnly` Cookie + CSRF，桌面/CLI Bearer），不用 JWT（撤销与审计更简单） | argon2id（新增依赖）/ JWT |
-| 2 | `auth-0002` API Token 与 Agent 边界 | 令牌默认权限、审批是否允许令牌 | 令牌默认**不含 `gate:*`**；审批仅限交互式会话；授予 `gate:*` 需管理员且二次确认 | 允许令牌审批（风险：Agent 持令牌自批） |
-| 3 | `rbac-0001` 权限模型 | 固定角色 vs 权限码 + 作用域 | 权限码 + 内置角色 + 可选项目级作用域；`by` 取自会话；内置角色不可删除 | 仅固定角色（简单但难扩展） |
-| 4 | `db-0001` 数据库与迁移 | SQLite only vs 可选 Postgres；迁移框架 | 继续 SQLite（WAL + busy_timeout），新增版本化迁移表（`schema_migrations`，不用 Alembic）；数据访问集中到 `db.py` 以便将来接 Postgres | 引入 SQLAlchemy + Postgres（新增依赖、部署变重） |
-| 5 | `jobs-0001` 后台作业 | 进程内 worker vs 独立进程 | 进程内线程池 + `jobs` 表持久化 + 重启恢复（单机足够）；独立 worker 进程留作扩展 | Celery/RQ 等外部队列（与零依赖冲突） |
-| 6 | `desktop-0001` 桌面打包 | Tauri vs Electron；后端形态 | Tauri v2 + PyInstaller sidecar；会话存 OS Keychain；与 `platform-0001` 的 D1（Tauri）一致 | Electron（体积/内存大） |
-| 7 | `secrets-0001` 多用户下的密钥 | 密钥文件 vs 加密存储 | 保持服务端 `secrets.json`，仅 `secret:manage` 可写、不可读；静态加密密钥来自环境变量或 OS Keychain（桌面） | 每用户独立密钥（审计弱） |
-| 8 | `rebrand-0001` 更名与兼容 | 新名、别名、数据迁移 | 采用候选 1（Signet）；`code-agent`、`ui-flow` 作为过渡别名保留一个大版本；数据目录自动迁移；pack 协议文件不改 | 候选 2–8；立即废弃旧名（不推荐） |
-| 9 | `gates-0001` 多人会签策略（可延后到 M19） | 单人审批 vs 法定人数 | v4 先单人；`approval_policies`（如最终验收需 2 人）作为扩展点预留字段 | v4 即实现会签 |
-
----
-
-## 6. 与既有约束的对齐
-
-- **ADR 流程**：M16 开工前先落 `auth-0001/0002`、`rbac-0001`、`db-0001`、`jobs-0001`；M17 前落 pack 门禁代理相关 ADR（可并入 `rbac-0001`）；M18 前落 `desktop-0001`、`secrets-0001`、`rebrand-0001`。
-- **人工与 Agent 边界**：Agent 名黑名单保留；审批人改为会话用户且绑定 `actor_user_id`；Agent/CI 令牌默认无门禁权限；`ui-flow` 门禁规则（confirm + 人工姓名 + 复核）由平台代理层复用。
-- **零新增 Node 运行时依赖**：前端仍只用 React/Vite；桌面端依赖（Tauri/Rust）隔离在 `desktop/`。
-- **现有测试基线**：后端 35 pytest、Node 117（含 E2E）在 M16 全部改造为多用户版本后保持通过。
+1. 多人会签（如最终验收需 2 人）是否进入 v4？（建议预留 `approval_policies`，延后实现）
+2. 是否允许 API Token 在管理员二次确认后拥有 `gate:*`？（建议默认不允许）
+3. 桌面端是否需要离线模式（无远程服务时的受限功能）？
+4. pack 代理审批是否要覆盖 `ui-flow serve` 的全部写操作（文档编辑、截图上传）？

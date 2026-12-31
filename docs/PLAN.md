@@ -291,7 +291,7 @@
 
 ### 【v4 规划 / 待拍板】M16–M18：多用户账号与 RBAC · 统一工作台与 UI 重组 · 桌面端与更名
 
-> 规划草案：`docs/plans/2026-12-29-v4-platform-upgrade-plan.md`（含命名候选、总体架构、导航树、路线图与 9 个 ADR 候选）。以下均为**待人工拍板**项，未拍板前不进入实现；开工前须先落对应 ADR（Proposed → 人工 Accepted）。
+> 2026-12-29 更新：产品名拍板 **Kilnmark**；完整 PRD 见 `docs/plans/2026-12-29-v4-platform-upgrade-plan.md`（已扩写为 v3 功能基线 + v4 需求）。**开发已从零迁至新仓库 `~/project/vince/Kilnmark`**（ADR 规则参考 adr.github.io，M0 初始化完成）；下列 M16–M18 对应新仓库 ROADMAP 的 M1–M5，本仓库不再实现 v4，作为 v3.0.0 来源归档。
 
 - [ ] **M16 账号与 RBAC 底座**：内置 root 引导（环境变量/一次性密码 + 强制改密）；账号密码登录（服务端会话：Web Cookie+CSRF / 桌面·CLI Bearer）与绑定用户的 API Token（默认无 `gate:*`）；RBAC 权限码 + 内置角色 + 项目级作用域（项目管理 / 工作流审批 / AI 模型管理三类）；审批人取自会话并写 `actor_user_id`；后台作业队列替代同步长请求；审计 events 带 actor。
 - [ ] **M17 统一工作台与 UI 重组**：工作台（我的待办 / 运行中任务 / 最近项目 / 指标）+ 审批中心；导航重组为日常工作区 / 个人区 / 系统管理区（用户与权限、AI 模型、平台设置、审计日志）；权限驱动菜单显隐与按钮状态；ui-flow Pack 审阅台融入项目「审阅与门禁」并由平台代理审批。

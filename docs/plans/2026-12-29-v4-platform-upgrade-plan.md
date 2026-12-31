@@ -31,6 +31,30 @@
 
 **推荐**：首选 **Signet**（`signet`），备选 **Kiln**（`kiln`）。两者都能把「人来签章 / 受控过程」其中一个核心特质写进名字。
 
+### 1.2b 融合方向：同时承载「签章（Signet）+ 受控过程（Kiln）+ 有界框架（Trellis）」
+
+**方案 A（推荐）：三柱命名体系** —— 产品名 `Signet`，两个核心子系统分别命名为 `Kiln` 与 `Trellis`，三个词各归其位：
+
+| 层 | 名称 | 对应系统 | CLI / 代码目录 |
+|----|------|----------|----------------|
+| 平台与「人」 | **Signet**（印信） | 账号、RBAC、人工门禁、审批与审计 | `signet`；`backend/app/signet/`（accounts / rbac / gates） |
+| 流程引擎 | **Kiln**（窑） | full-dev 流水线 S0–S10、Review↔修复循环、后台作业 | `signet kiln run|pause|resume`；`backend/app/kiln/`（full_dev / build / jobs） |
+| Agent 运行时 | **Trellis**（格架） | 工具循环、沙箱边界、Task 调度、worktree | `signet trellis run <task>`；`backend/app/trellis/`（agent / sandbox / tasks / gitops） |
+
+Slogan：*Framed by Trellis. Fired in the Kiln. Sealed with a Signet.* / 「有架可依，有窑可炼，有印可签」。
+权限码、事件类型与日志前缀随之对齐（`signet.gate.*`、`kiln.job.*`、`trellis.sandbox.*`）；未来的 workflow pack 即新的 Kiln 流水线。
+
+**方案 B：单一融合词**
+
+| 名称 | 中文 | Slogan | CLI | 融合方式 | 备注 |
+|------|------|--------|-----|----------|------|
+| **Kilnmark** | 窑印 | *Framed in the kiln, sealed at the gate.*（入窑有架，出窑有印） | `kilnmark` | Kiln（过程）+ mark（签章）；「架」由口号补足 | 最接近三合一的单词名 |
+| Saggar | 匣钵 | *The frame that carries the work through the fire.* | `saggar` | 匣钵 = 窑中承载坯体的框架，出窑器物带底款 | 独特但隐喻冷门 |
+| Firemark | 火印 | *Tested by fire, marked for trust.* | `firemark` | 历史上钉在房屋上的承保印记 | 「架」关联最弱 |
+| Inkiln | 印窑 | *Sign it, then fire it.* | `inkiln` | ink（签）+ kiln（窑） | 缺「架」 |
+
+决策待定：A（Signet + Kiln/Trellis 子系统命名）或 B（Kilnmark）。下文 §1.3–§5 以方案 A 的 `signet` 为例描述，若选 B 则整体替换为 `kilnmark`。
+
 ### 1.3 更名范围与兼容策略（以 Signet 为例）
 
 | 对象 | 现状 | 更名后 | 兼容策略 |

@@ -289,6 +289,15 @@
 
 - [2026-12-29 PLAN 与 ADR 评估](reviews/2026-12-29-plan-adr-review.md)：**P0/P1 已全部处理（见报告 §6 处理结果）** —— `portal-0002` 补记 + accept、`adr-0005` accepted（拍板仓库/技术栈/M12 前端归属，supersedes toolkit-0001/portal-0001）、CI push 兜底、PLAN M13/M14/M15 重排、S6 归类与 TDD 机读证据、验收 #26、2.6.0 发布；M13.0 完成，下一步 M13.1；P2-1/P2-3 延后。原始发现 P0 —— M12 后端提交 `8d65fcf` 缺 `portal-0002` ADR、M13 三个默认决策未拍板、CI 对 main 缺 ADR/边界兜底；P1 —— M13 过大、M12 悬置、S6 归类与 TDD 机读证据未定义、ADR 替代链缺失；处理顺序：补 ADR + CI 兜底 → 拍板 → 重排 M13/M14/M15 → M13.0。
 
+### 【v4 规划 / 待拍板】M16–M18：多用户账号与 RBAC · 统一工作台与 UI 重组 · 桌面端与更名
+
+> 规划草案：`docs/plans/2026-12-29-v4-platform-upgrade-plan.md`（含命名候选、总体架构、导航树、路线图与 9 个 ADR 候选）。以下均为**待人工拍板**项，未拍板前不进入实现；开工前须先落对应 ADR（Proposed → 人工 Accepted）。
+
+- [ ] **M16 账号与 RBAC 底座**：内置 root 引导（环境变量/一次性密码 + 强制改密）；账号密码登录（服务端会话：Web Cookie+CSRF / 桌面·CLI Bearer）与绑定用户的 API Token（默认无 `gate:*`）；RBAC 权限码 + 内置角色 + 项目级作用域（项目管理 / 工作流审批 / AI 模型管理三类）；审批人取自会话并写 `actor_user_id`；后台作业队列替代同步长请求；审计 events 带 actor。
+- [ ] **M17 统一工作台与 UI 重组**：工作台（我的待办 / 运行中任务 / 最近项目 / 指标）+ 审批中心；导航重组为日常工作区 / 个人区 / 系统管理区（用户与权限、AI 模型、平台设置、审计日志）；权限驱动菜单显隐与按钮状态；ui-flow Pack 审阅台融入项目「审阅与门禁」并由平台代理审批。
+- [ ] **M18 桌面端封装与更名发布（v4.0.0）**：Tauri v2 + sidecar 后端（自动拉起/回收、首次运行向导、远程服务器模式、系统托盘、桌面通知）；项目更名（候选首选 **Signet**，备选 Kiln / Trellis；`code-agent`、`ui-flow` 作为过渡别名保留）；数据目录自动迁移；三平台构建与文档。
+- 待拍板决策点（ADR 候选）：`auth-0001/0002`、`rbac-0001`、`db-0001`、`jobs-0001`、`desktop-0001`、`secrets-0001`、`rebrand-0001`、`gates-0001`（多人会签，可延后）。
+
 ## 5. 实施进度（M1–M12 已交付；M13–M15 已交付 **v3.0.0**（Code Agent Platform + ui-flow pack）；ADR platform-0002 保持 Proposed 待人工 Accept）
 
 已完成（本次）：
